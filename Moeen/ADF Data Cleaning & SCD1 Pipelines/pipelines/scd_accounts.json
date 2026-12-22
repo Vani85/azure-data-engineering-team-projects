@@ -1,0 +1,46 @@
+{
+    "name": "scd_accounts",
+    "properties": {
+        "activities": [
+            {
+                "name": "accounts_scd",
+                "type": "ExecuteDataFlow",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "dataflow": {
+                        "referenceName": "accounts_scd_df",
+                        "type": "DataFlowReference",
+                        "parameters": {},
+                        "datasetParameters": {
+                            "silveraccounts": {},
+                            "targetaccounts": {},
+                            "sink1": {},
+                            "sink2": {}
+                        },
+                        "linkedServiceParameters": {}
+                    },
+                    "staging": {},
+                    "compute": {
+                        "coreCount": 8,
+                        "computeType": "General"
+                    },
+                    "traceLevel": "Fine"
+                }
+            }
+        ],
+        "policy": {
+            "elapsedTimeMetric": {}
+        },
+        "annotations": [],
+        "lastPublishTime": "2026-12-20T06:57:19Z"
+    },
+    "type": "Microsoft.DataFactory/factories/pipelines"
+}
