@@ -1,0 +1,20 @@
+{
+    "name": "AzureSqlDatabase1",
+    "properties": {
+        "annotations": [],
+        "type": "AzureSqlDatabase",
+        "typeProperties": {
+            "server": "proj1sqlserver.database.windows.net",
+            "database": "free-sql-db-5473297",
+            "encrypt": "mandatory",
+            "trustServerCertificate": false,
+            "authenticationType": "SQL",
+            "userName": "<set in Data Factory>",
+            "password": {
+                "type": "SecureString",
+                "value": "<not exported - set in Data Factory>"
+            }
+        }
+    },
+    "type": "Microsoft.DataFactory/factories/linkedServices"
+}

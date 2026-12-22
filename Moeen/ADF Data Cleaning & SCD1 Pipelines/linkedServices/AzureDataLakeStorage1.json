@@ -1,0 +1,15 @@
+{
+    "name": "AzureDataLakeStorage1",
+    "properties": {
+        "annotations": [],
+        "type": "AzureBlobFS",
+        "typeProperties": {
+            "url": "https://myadlsgentwostorage.dfs.core.windows.net/",
+            "accountKey": {
+                "type": "SecureString",
+                "value": "<not exported - set in Data Factory>"
+            }
+        }
+    },
+    "type": "Microsoft.DataFactory/factories/linkedServices"
+}
