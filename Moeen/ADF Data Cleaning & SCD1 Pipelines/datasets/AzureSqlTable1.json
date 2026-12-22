@@ -1,0 +1,53 @@
+{
+    "name": "AzureSqlTable1",
+    "properties": {
+        "linkedServiceName": {
+            "referenceName": "AzureSqlDatabase1",
+            "type": "LinkedServiceReference"
+        },
+        "annotations": [],
+        "type": "AzureSqlTable",
+        "schema": [
+            {
+                "name": "account_id",
+                "type": "int",
+                "precision": 10
+            },
+            {
+                "name": "customer_id",
+                "type": "int",
+                "precision": 10
+            },
+            {
+                "name": "account_type",
+                "type": "varchar"
+            },
+            {
+                "name": "balance",
+                "type": "decimal",
+                "precision": 18,
+                "scale": 2
+            },
+            {
+                "name": "account_hash",
+                "type": "bigint",
+                "precision": 19
+            },
+            {
+                "name": "created_at",
+                "type": "datetime2",
+                "scale": 7
+            },
+            {
+                "name": "updated_at",
+                "type": "datetime2",
+                "scale": 7
+            }
+        ],
+        "typeProperties": {
+            "schema": "dbo",
+            "table": "accounts_gold"
+        }
+    },
+    "type": "Microsoft.DataFactory/factories/datasets"
+}

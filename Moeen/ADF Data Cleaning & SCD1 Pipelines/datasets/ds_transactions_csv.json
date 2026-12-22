@@ -1,0 +1,46 @@
+{
+    "name": "ds_transactions_csv",
+    "properties": {
+        "linkedServiceName": {
+            "referenceName": "AzureDataLakeStorage1",
+            "type": "LinkedServiceReference"
+        },
+        "annotations": [],
+        "type": "DelimitedText",
+        "typeProperties": {
+            "location": {
+                "type": "AzureBlobFSLocation",
+                "fileName": "transactions.csv",
+                "folderPath": "bronze",
+                "fileSystem": "proj1"
+            },
+            "columnDelimiter": ",",
+            "escapeChar": "\\",
+            "firstRowAsHeader": true,
+            "quoteChar": "\""
+        },
+        "schema": [
+            {
+                "name": "loan_id",
+                "type": "String"
+            },
+            {
+                "name": "customer_id",
+                "type": "String"
+            },
+            {
+                "name": "loan_amount",
+                "type": "String"
+            },
+            {
+                "name": "interest_rate",
+                "type": "String"
+            },
+            {
+                "name": "loan_term",
+                "type": "String"
+            }
+        ]
+    },
+    "type": "Microsoft.DataFactory/factories/datasets"
+}
