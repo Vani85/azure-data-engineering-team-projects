@@ -1,0 +1,77 @@
+{
+	"name": "df_accounts",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "ds_bronze_parameterized_filename",
+						"type": "DatasetReference"
+					},
+					"name": "sourceAccounts"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "ds_silver_parquet_parameterized_filename",
+						"type": "DatasetReference"
+					},
+					"name": "sinkAccounts"
+				}
+			],
+			"transformations": [
+				{
+					"name": "filterNulls"
+				},
+				{
+					"name": "removeDuplicatesWindowFunction"
+				},
+				{
+					"name": "filterRowNum1"
+				},
+				{
+					"name": "removeRowNumColumn"
+				},
+				{
+					"name": "setNullBalanceToZero"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          account_id as integer,",
+				"          customer_id as integer,",
+				"          account_type as string,",
+				"          balance as double",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     inferDriftedColumnTypes: true,",
+				"     ignoreNoFilesFound: false) ~> sourceAccounts",
+				"sourceAccounts filter(!isNull(customer_id) && !isNull(account_id)) ~> filterNulls",
+				"setNullBalanceToZero window(over(account_id),",
+				"     asc(account_id, true),",
+				"     row_num = rowNumber()) ~> removeDuplicatesWindowFunction",
+				"removeDuplicatesWindowFunction filter(row_num == 1) ~> filterRowNum1",
+				"filterRowNum1 select(mapColumn(",
+				"          account_id,",
+				"          customer_id,",
+				"          account_type,",
+				"          balance",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> removeRowNumColumn",
+				"filterNulls derive(balance = iif(isNull(balance), toDouble(0), balance)) ~> setNullBalanceToZero",
+				"removeRowNumColumn sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> sinkAccounts"
+			]
+		}
+	}
+}

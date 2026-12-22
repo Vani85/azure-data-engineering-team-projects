@@ -1,0 +1,44 @@
+{
+	"name": "pl-handle-error",
+	"properties": {
+		"activities": [
+			{
+				"name": "sendEmailOnFailure",
+				"type": "WebActivity",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"method": "POST",
+					"url": "https://prod-14.northcentralus.logic.azure.com:443/workflows/97883f50f43c44889e896107a0bc55b2/triggers/When_an_HTTP_request_is_received/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2FWhen_an_HTTP_request_is_received%2Frun&sv=1.0&sig=Yuidaz6MK_PP89cttwixiZPXTe-civCzMrgOBGzRn-o",
+					"body": {
+						"value": "@concat(\n  '{',\n  '\"PipelineName\":\"', pipeline().parameters.PipelineName, '\",',\n  '\"RunId\":\"', pipeline().parameters.RunId, '\",',\n  '\"WorkspaceName\":\"', pipeline().parameters.Workspace, '\",',\n  '\"ErrorMessage\":\"', pipeline().parameters.ErrorMessage, '\"',\n  '}'\n)",
+						"type": "Expression"
+					}
+				}
+			}
+		],
+		"parameters": {
+			"PipelineName": {
+				"type": "string",
+				"defaultValue": "master"
+			},
+			"RunId": {
+				"type": "string"
+			},
+			"ErrorMessage": {
+				"type": "string"
+			},
+			"Workspace": {
+				"type": "string"
+			}
+		},
+		"annotations": []
+	}
+}

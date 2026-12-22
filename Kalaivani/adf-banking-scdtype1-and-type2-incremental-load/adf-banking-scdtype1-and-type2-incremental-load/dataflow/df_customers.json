@@ -1,0 +1,79 @@
+{
+	"name": "df_customers",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "ds_bronze_parameterized_filename",
+						"type": "DatasetReference"
+					},
+					"name": "sourceCustomer"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "ds_silver_parquet_parameterized_filename",
+						"type": "DatasetReference"
+					},
+					"name": "sinkCustomer"
+				}
+			],
+			"transformations": [
+				{
+					"name": "filterNulls"
+				},
+				{
+					"name": "removeDuplicatesWindowFunction"
+				},
+				{
+					"name": "filterRowNum1"
+				},
+				{
+					"name": "removeRowNumColumn"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          customer_id as short,",
+				"          first_name as string,",
+				"          last_name as string,",
+				"          address as string,",
+				"          city as string,",
+				"          state as string,",
+				"          zip as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     inferDriftedColumnTypes: true,",
+				"     ignoreNoFilesFound: false) ~> sourceCustomer",
+				"sourceCustomer filter(!isNull(customer_id) && !isNull(first_name) && !isNull(last_name)) ~> filterNulls",
+				"filterNulls window(over(customer_id),",
+				"     asc(customer_id, true),",
+				"     row_num = rowNumber()) ~> removeDuplicatesWindowFunction",
+				"removeDuplicatesWindowFunction filter(row_num == 1) ~> filterRowNum1",
+				"filterRowNum1 select(mapColumn(",
+				"          customer_id,",
+				"          first_name,",
+				"          last_name,",
+				"          address,",
+				"          city,",
+				"          state,",
+				"          zip",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> removeRowNumColumn",
+				"removeRowNumColumn sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> sinkCustomer"
+			]
+		}
+	}
+}

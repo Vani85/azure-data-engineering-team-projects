@@ -1,0 +1,61 @@
+{
+	"name": "df_loans",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "ds_bronze_parameterized_filename",
+						"type": "DatasetReference"
+					},
+					"name": "sourceLoans"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "ds_silver_parquet_parameterized_filename",
+						"type": "DatasetReference"
+					},
+					"name": "sinkLoans"
+				}
+			],
+			"transformations": [
+				{
+					"name": "filterNulls"
+				},
+				{
+					"name": "RemoveDuplicates"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          loan_id as integer,",
+				"          customer_id as integer,",
+				"          loan_amount as double,",
+				"          interest_rate as double,",
+				"          loan_term as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     inferDriftedColumnTypes: true,",
+				"     ignoreNoFilesFound: false) ~> sourceLoans",
+				"sourceLoans filter(!isNull(loan_id) && !isNull(customer_id) && !isNull(loan_amount)) ~> filterNulls",
+				"filterNulls aggregate(groupBy(loan_id),",
+				"     customer_id = first(customer_id),",
+				"          loan_amount = first(loan_amount),",
+				"          interest_rate = first(interest_rate),",
+				"          loan_term = first(loan_term)) ~> RemoveDuplicates",
+				"RemoveDuplicates sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> sinkLoans"
+			]
+		}
+	}
+}

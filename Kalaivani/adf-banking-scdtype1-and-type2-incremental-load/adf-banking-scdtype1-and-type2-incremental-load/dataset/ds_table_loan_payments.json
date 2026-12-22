@@ -1,0 +1,48 @@
+{
+	"name": "ds_table_loan_payments",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "AzureSqlDatabase1",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "AzureSqlTable",
+		"schema": [
+			{
+				"name": "payment_id",
+				"type": "int",
+				"precision": 10
+			},
+			{
+				"name": "loan_id",
+				"type": "int",
+				"precision": 10
+			},
+			{
+				"name": "payment_date",
+				"type": "date"
+			},
+			{
+				"name": "payment_amount",
+				"type": "decimal",
+				"precision": 18,
+				"scale": 2
+			},
+			{
+				"name": "CreatedDate",
+				"type": "datetime2",
+				"scale": 0
+			},
+			{
+				"name": "UpdatedDate",
+				"type": "datetime2",
+				"scale": 0
+			}
+		],
+		"typeProperties": {
+			"schema": "Banking",
+			"table": "LoanPayments"
+		}
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}

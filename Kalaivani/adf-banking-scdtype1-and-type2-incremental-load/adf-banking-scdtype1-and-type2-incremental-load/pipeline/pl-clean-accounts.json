@@ -1,0 +1,90 @@
+{
+	"name": "pl-clean-accounts",
+	"properties": {
+		"activities": [
+			{
+				"name": "df-accounts",
+				"type": "ExecuteDataFlow",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"dataflow": {
+						"referenceName": "df_accounts",
+						"type": "DataFlowReference",
+						"datasetParameters": {
+							"sourceAccounts": {
+								"fileName": {
+									"value": "@pipeline().parameters.pfileName",
+									"type": "Expression"
+								}
+							},
+							"sinkAccounts": {
+								"folderName": {
+									"value": "@replace(pipeline().parameters.pfileName, '.csv','')",
+									"type": "Expression"
+								}
+							}
+						}
+					},
+					"compute": {
+						"coreCount": 8,
+						"computeType": "General"
+					},
+					"traceLevel": "Fine"
+				}
+			},
+			{
+				"name": "df-accounts-scdtype1",
+				"type": "ExecuteDataFlow",
+				"dependsOn": [
+					{
+						"activity": "df-accounts",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"dataflow": {
+						"referenceName": "df_incremental_load_scd_type1_accounts",
+						"type": "DataFlowReference",
+						"datasetParameters": {
+							"sourceAccountsCleaned": {
+								"folderName": "@replace(pipeline().parameters.pfileName, '.csv','')"
+							}
+						}
+					},
+					"compute": {
+						"coreCount": 8,
+						"computeType": "General"
+					},
+					"traceLevel": "Fine"
+				}
+			}
+		],
+		"parameters": {
+			"pfileName": {
+				"type": "string",
+				"defaultValue": "accounts.csv"
+			}
+		},
+		"annotations": [],
+		"lastPublishTime": "2026-12-20T23:40:16Z"
+	},
+	"type": "Microsoft.DataFactory/factories/pipelines"
+}

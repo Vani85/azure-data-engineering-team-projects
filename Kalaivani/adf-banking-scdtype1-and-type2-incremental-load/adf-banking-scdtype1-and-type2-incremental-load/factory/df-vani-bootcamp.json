@@ -1,0 +1,16 @@
+{
+	"name": "df-vani-bootcamp",
+	"properties": {
+		"trustModeClaimForMi": {
+			"value": "Disabled",
+			"editable": true,
+			"isExplicitlySet": false
+		}
+	},
+	"location": "eastus",
+	"identity": {
+		"type": "SystemAssigned",
+		"principalId": "e4b79354-b4ce-4a83-8c9e-21a7828d9c3d",
+		"tenantId": "c8e13249-ab18-42b6-a611-00c41deebf3d"
+	}
+}

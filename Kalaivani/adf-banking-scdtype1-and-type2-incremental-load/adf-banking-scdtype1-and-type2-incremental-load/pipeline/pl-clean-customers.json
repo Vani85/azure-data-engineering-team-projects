@@ -1,0 +1,90 @@
+{
+	"name": "pl-clean-customers",
+	"properties": {
+		"activities": [
+			{
+				"name": "df-customers",
+				"type": "ExecuteDataFlow",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"dataflow": {
+						"referenceName": "df_customers",
+						"type": "DataFlowReference",
+						"datasetParameters": {
+							"sourceCustomer": {
+								"fileName": {
+									"value": "@pipeline().parameters.pfileName",
+									"type": "Expression"
+								}
+							},
+							"sinkCustomer": {
+								"folderName": {
+									"value": "@replace(pipeline().parameters.pfileName, '.csv','')",
+									"type": "Expression"
+								}
+							}
+						}
+					},
+					"compute": {
+						"coreCount": 8,
+						"computeType": "General"
+					},
+					"traceLevel": "Fine"
+				}
+			},
+			{
+				"name": "df-scdtype2-customers",
+				"type": "ExecuteDataFlow",
+				"dependsOn": [
+					{
+						"activity": "df-customers",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"dataflow": {
+						"referenceName": "df_incremental_load_scd_type2_customers",
+						"type": "DataFlowReference",
+						"datasetParameters": {
+							"sourceCustomersCleaned": {
+								"folderName": "@replace(pipeline().parameters.pfileName, '.csv','')"
+							}
+						}
+					},
+					"compute": {
+						"coreCount": 8,
+						"computeType": "General"
+					},
+					"traceLevel": "Fine"
+				}
+			}
+		],
+		"parameters": {
+			"pfileName": {
+				"type": "string",
+				"defaultValue": "customers.csv"
+			}
+		},
+		"annotations": [],
+		"lastPublishTime": "2026-12-20T23:13:32Z"
+	},
+	"type": "Microsoft.DataFactory/factories/pipelines"
+}

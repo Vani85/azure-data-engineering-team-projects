@@ -1,0 +1,264 @@
+{
+	"name": "master",
+	"properties": {
+		"activities": [
+			{
+				"name": "bronzeIngestion",
+				"type": "ExecutePipeline",
+				"dependsOn": [],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "pl-bronze-ingestion",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true
+				}
+			},
+			{
+				"name": "customersTransformations",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "bronzeIngestion",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "pl-clean-customers",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true
+				}
+			},
+			{
+				"name": "accountsTransformations",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "customersTransformations",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "pl-clean-accounts",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true
+				}
+			},
+			{
+				"name": "sendEmailBronzeIngestionFailure",
+				"type": "WebActivity",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"method": "POST",
+					"url": "https://prod-14.northcentralus.logic.azure.com:443/workflows/97883f50f43c44889e896107a0bc55b2/triggers/When_an_HTTP_request_is_received/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2FWhen_an_HTTP_request_is_received%2Frun&sv=1.0&sig=Yuidaz6MK_PP89cttwixiZPXTe-civCzMrgOBGzRn-o",
+					"body": {
+						"value": "@concat(\n  '{',\n  '\"PipelineName\":\"', pipeline().Pipeline, '\",',\n  '\"RunId\":\"', pipeline().RunId, '\",',\n  '\"WorkspaceName\":\"', pipeline().DataFactory, '\",',\n  '\"ErrorMessage\":\"', activity('bronzeIngestion').Error.Message, '\"',\n  '}'\n)",
+						"type": "Expression"
+					}
+				}
+			},
+			{
+				"name": "sendEmailCustomerTransformationFailure",
+				"type": "WebActivity",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"method": "POST",
+					"url": "https://prod-14.northcentralus.logic.azure.com:443/workflows/97883f50f43c44889e896107a0bc55b2/triggers/When_an_HTTP_request_is_received/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2FWhen_an_HTTP_request_is_received%2Frun&sv=1.0&sig=Yuidaz6MK_PP89cttwixiZPXTe-civCzMrgOBGzRn-o",
+					"body": {
+						"value": "@concat(\n  '{',\n  '\"PipelineName\":\"', pipeline().Pipeline, '\",',\n  '\"RunId\":\"', pipeline().RunId, '\",',\n  '\"WorkspaceName\":\"', pipeline().DataFactory, '\",',\n  '\"ErrorMessage\":\"', activity('customersTransformations').Error.Message, '\"',\n  '}'\n)",
+						"type": "Expression"
+					}
+				}
+			},
+			{
+				"name": "sendEmailAccountsTransformationFailure_copy1",
+				"type": "WebActivity",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"method": "POST",
+					"url": "https://prod-14.northcentralus.logic.azure.com:443/workflows/97883f50f43c44889e896107a0bc55b2/triggers/When_an_HTTP_request_is_received/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2FWhen_an_HTTP_request_is_received%2Frun&sv=1.0&sig=Yuidaz6MK_PP89cttwixiZPXTe-civCzMrgOBGzRn-o",
+					"body": {
+						"value": "@concat(\n  '{',\n  '\"PipelineName\":\"', pipeline().Pipeline, '\",',\n  '\"RunId\":\"', pipeline().RunId, '\",',\n  '\"WorkspaceName\":\"', pipeline().DataFactory, '\",',\n  '\"ErrorMessage\":\"', activity('accountsTransformations').Error.Message, '\"',\n  '}'\n)",
+						"type": "Expression"
+					}
+				}
+			},
+			{
+				"name": "Execute Pipeline1",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "bronzeIngestion",
+						"dependencyConditions": [
+							"Failed"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "pl-handle-error",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true,
+					"parameters": {
+						"PipelineName": {
+							"value": "@pipeline().Pipeline",
+							"type": "Expression"
+						},
+						"RunId": {
+							"value": "@pipeline().RunId",
+							"type": "Expression"
+						},
+						"ErrorMessage": {
+							"value": "@activity('bronzeIngestion').Error.Message",
+							"type": "Expression"
+						},
+						"Workspace": {
+							"value": "@pipeline().DataFactory",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "Execute Pipeline1_copy1",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "customersTransformations",
+						"dependencyConditions": [
+							"Failed"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "pl-handle-error",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true,
+					"parameters": {
+						"PipelineName": {
+							"value": "@pipeline().Pipeline",
+							"type": "Expression"
+						},
+						"RunId": {
+							"value": "@pipeline().RunId",
+							"type": "Expression"
+						},
+						"ErrorMessage": {
+							"value": "@activity('customersTransformations').Error.Message",
+							"type": "Expression"
+						},
+						"Workspace": {
+							"value": "@pipeline().DataFactory",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "Execute Pipeline1_copy1_copy1",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "accountsTransformations",
+						"dependencyConditions": [
+							"Failed"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "pl-handle-error",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true,
+					"parameters": {
+						"PipelineName": {
+							"value": "@pipeline().Pipeline",
+							"type": "Expression"
+						},
+						"RunId": {
+							"value": "@pipeline().RunId",
+							"type": "Expression"
+						},
+						"ErrorMessage": {
+							"value": "@activity('accountsTransformations').Error.Message",
+							"type": "Expression"
+						},
+						"Workspace": {
+							"value": "@pipeline().DataFactory",
+							"type": "Expression"
+						}
+					}
+				}
+			}
+		],
+		"annotations": [],
+		"lastPublishTime": "2026-12-21T00:07:57Z"
+	},
+	"type": "Microsoft.DataFactory/factories/pipelines"
+}

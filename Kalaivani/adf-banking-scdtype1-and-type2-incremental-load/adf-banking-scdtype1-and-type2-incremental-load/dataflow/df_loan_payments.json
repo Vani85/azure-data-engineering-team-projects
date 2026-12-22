@@ -1,0 +1,59 @@
+{
+	"name": "df_loan_payments",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "ds_bronze_parameterized_filename",
+						"type": "DatasetReference"
+					},
+					"name": "sourceLoanPayments"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "ds_silver_parquet_parameterized_filename",
+						"type": "DatasetReference"
+					},
+					"name": "sinkLoanPayments"
+				}
+			],
+			"transformations": [
+				{
+					"name": "filterNulls"
+				},
+				{
+					"name": "RemoveDuplicates"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          payment_id as integer,",
+				"          loan_id as integer,",
+				"          payment_date as date,",
+				"          payment_amount as double",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     inferDriftedColumnTypes: true,",
+				"     ignoreNoFilesFound: false) ~> sourceLoanPayments",
+				"sourceLoanPayments filter(!isNull(payment_id) && !isNull(loan_id) && !isNull(payment_amount) && !isNull(payment_date)) ~> filterNulls",
+				"filterNulls aggregate(groupBy(payment_id),",
+				"     loan_id = first(loan_id),",
+				"          payment_date = first(payment_date),",
+				"          payment_amount = first(payment_amount)) ~> RemoveDuplicates",
+				"RemoveDuplicates sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> sinkLoanPayments"
+			]
+		}
+	}
+}

@@ -1,0 +1,206 @@
+{
+	"name": "df_incremental_load_scd_type2_customers",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "ds_silver_parquet_parameterized_filename",
+						"type": "DatasetReference"
+					},
+					"name": "sourceCustomersCleaned"
+				},
+				{
+					"dataset": {
+						"referenceName": "ds_table_customers",
+						"type": "DatasetReference"
+					},
+					"name": "sqlDatabase"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "ds_table_customers",
+						"type": "DatasetReference"
+					},
+					"name": "sinkInsert"
+				},
+				{
+					"dataset": {
+						"referenceName": "ds_table_customers",
+						"type": "DatasetReference"
+					},
+					"name": "sinkUpdate"
+				}
+			],
+			"transformations": [
+				{
+					"name": "join1"
+				},
+				{
+					"name": "splitInsertAndUpdate"
+				},
+				{
+					"name": "renameSrcColumns"
+				},
+				{
+					"name": "renameSinkColumns"
+				},
+				{
+					"name": "AlterRow1"
+				},
+				{
+					"name": "addCreatedUpdatedDateSrc"
+				},
+				{
+					"name": "isActiveFalse"
+				},
+				{
+					"name": "union1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          customer_id as short,",
+				"          first_name as string,",
+				"          last_name as string,",
+				"          address as string,",
+				"          city as string,",
+				"          state as string,",
+				"          zip as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> sourceCustomersCleaned",
+				"source(output(",
+				"          customer_id as integer,",
+				"          first_name as string,",
+				"          last_name as string,",
+				"          address as string,",
+				"          city as string,",
+				"          state as string,",
+				"          zip as string,",
+				"          created_date as timestamp,",
+				"          updated_date as timestamp,",
+				"          is_current as boolean",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'select * from banking.customers where is_current = 1',",
+				"     format: 'query') ~> sqlDatabase",
+				"renameSrcColumns, renameSinkColumns join(src_customer_id == sink_customer_id,",
+				"     joinType:'left',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> join1",
+				"join1 split(isNull(sink_customer_id),",
+				"     src_first_name != sink_first_name \r",
+				"|| \r",
+				"src_last_name != sink_last_name \r",
+				"|| \r",
+				"src_address != sink_address \r",
+				"|| \r",
+				"src_city != sink_city \r",
+				"|| \r",
+				"src_state != sink_state \r",
+				"|| \r",
+				"src_zip != sink_zip,",
+				"     disjoint: false) ~> splitInsertAndUpdate@(insert, update)",
+				"addCreatedUpdatedDateSrc select(mapColumn(",
+				"          each(match(true()),",
+				"               concat('src_', $$) = $$)",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> renameSrcColumns",
+				"sqlDatabase select(mapColumn(",
+				"          sink_customer_id = customer_id,",
+				"          sink_first_name = first_name,",
+				"          sink_last_name = last_name,",
+				"          sink_address = address,",
+				"          sink_city = city,",
+				"          sink_state = state,",
+				"          sink_zip = zip,",
+				"          sink_created_date = created_date,",
+				"          sink_updated_date = updated_date,",
+				"          sink_is_current = is_current",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> renameSinkColumns",
+				"isActiveFalse alterRow(updateIf(1==1)) ~> AlterRow1",
+				"sourceCustomersCleaned derive(customer_id = toInteger(customer_id),",
+				"          created_date = currentTimestamp(),",
+				"          updated_date = currentTimestamp(),",
+				"          is_current = true()) ~> addCreatedUpdatedDateSrc",
+				"splitInsertAndUpdate@update derive(src_is_current = false()) ~> isActiveFalse",
+				"splitInsertAndUpdate@insert, splitInsertAndUpdate@update union(byName: true)~> union1",
+				"union1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          customer_id as integer,",
+				"          first_name as string,",
+				"          last_name as string,",
+				"          address as string,",
+				"          city as string,",
+				"          state as string,",
+				"          zip as string,",
+				"          created_date as timestamp,",
+				"          updated_date as timestamp,",
+				"          is_current as boolean",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          customer_id = src_customer_id,",
+				"          first_name = src_first_name,",
+				"          last_name = src_last_name,",
+				"          address = src_address,",
+				"          city = src_city,",
+				"          state = src_state,",
+				"          zip = src_zip,",
+				"          created_date = src_created_date,",
+				"          updated_date = src_updated_date,",
+				"          is_current = src_is_current",
+				"     )) ~> sinkInsert",
+				"AlterRow1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          customer_id as integer,",
+				"          first_name as string,",
+				"          last_name as string,",
+				"          address as string,",
+				"          city as string,",
+				"          state as string,",
+				"          zip as string,",
+				"          created_date as timestamp,",
+				"          updated_date as timestamp,",
+				"          is_current as boolean",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:false,",
+				"     updateable:true,",
+				"     upsertable:false,",
+				"     keys:['customer_id','created_date'],",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          updated_date = src_updated_date,",
+				"          customer_id = sink_customer_id,",
+				"          is_current = src_is_current,",
+				"          created_date = sink_created_date",
+				"     )) ~> sinkUpdate"
+			]
+		}
+	}
+}
