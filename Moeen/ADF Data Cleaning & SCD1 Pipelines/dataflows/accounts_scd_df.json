@@ -1,0 +1,169 @@
+{
+    "name": "accounts_scd_df",
+    "properties": {
+        "type": "MappingDataFlow",
+        "typeProperties": {
+            "sources": [
+                {
+                    "dataset": {
+                        "referenceName": "ds_accounts_parquet",
+                        "type": "DatasetReference"
+                    },
+                    "name": "silveraccounts"
+                },
+                {
+                    "dataset": {
+                        "referenceName": "AzureSqlTable1",
+                        "type": "DatasetReference"
+                    },
+                    "name": "targetaccounts"
+                }
+            ],
+            "sinks": [
+                {
+                    "dataset": {
+                        "referenceName": "AzureSqlTable1",
+                        "type": "DatasetReference"
+                    },
+                    "name": "sink1"
+                },
+                {
+                    "dataset": {
+                        "referenceName": "AzureSqlTable1",
+                        "type": "DatasetReference"
+                    },
+                    "name": "sink2"
+                }
+            ],
+            "transformations": [
+                {
+                    "name": "renamed"
+                },
+                {
+                    "name": "generatehash"
+                },
+                {
+                    "name": "join1"
+                },
+                {
+                    "name": "split1"
+                },
+                {
+                    "name": "castbalance"
+                },
+                {
+                    "name": "alterRow1"
+                },
+                {
+                    "name": "createdupdated"
+                },
+                {
+                    "name": "updatedat"
+                }
+            ],
+            "scriptLines": [
+                "source(output(",
+                "          account_id as integer,",
+                "          customer_id as integer,",
+                "          account_type as string,",
+                "          balance as double",
+                "     ),",
+                "     allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     ignoreNoFilesFound: false,",
+                "     format: 'parquet') ~> silveraccounts",
+                "source(output(",
+                "          account_id as integer,",
+                "          customer_id as integer,",
+                "          account_type as string,",
+                "          balance as decimal(18,2),",
+                "          account_hash as long,",
+                "          created_at as timestamp,",
+                "          updated_at as timestamp",
+                "     ),",
+                "     allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     isolationLevel: 'READ_UNCOMMITTED',",
+                "     query: 'SELECT account_id, account_hash FROM dbo.accounts_gold',",
+                "     format: 'query') ~> targetaccounts",
+                "silveraccounts select(mapColumn(",
+                "          each(match(1==1),",
+                "               concat('src_',$$) = $$)",
+                "     ),",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true) ~> renamed",
+                "renamed derive(src_hash = crc32(src_account_id, src_customer_id, src_account_type, src_balance)) ~> generatehash",
+                "castbalance, targetaccounts join(src_account_id == account_id,",
+                "     joinType:'left',",
+                "     matchType:'exact',",
+                "     ignoreSpaces: false,",
+                "     broadcast: 'auto')~> join1",
+                "join1 split(isNull(account_id),",
+                "     src_account_id == account_id && src_hash != account_hash,",
+                "     disjoint: false) ~> split1@(insert, update)",
+                "generatehash derive(src_balance = toDecimal(src_balance, 18, 2)) ~> castbalance",
+                "updatedat alterRow(updateIf(1==1)) ~> alterRow1",
+                "split1@insert derive(created_at = currentTimestamp(),",
+                "          updated_at = currentTimestamp()) ~> createdupdated",
+                "split1@update derive(updated_at = currentTimestamp()) ~> updatedat",
+                "createdupdated sink(allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     input(",
+                "          account_id as integer,",
+                "          customer_id as integer,",
+                "          account_type as string,",
+                "          balance as decimal(18,2),",
+                "          account_hash as long,",
+                "          created_at as timestamp,",
+                "          updated_at as timestamp",
+                "     ),",
+                "     deletable:false,",
+                "     insertable:true,",
+                "     updateable:false,",
+                "     upsertable:false,",
+                "     format: 'table',",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true,",
+                "     errorHandlingOption: 'stopOnFirstError',",
+                "     mapColumn(",
+                "          account_id = src_account_id,",
+                "          customer_id = src_customer_id,",
+                "          account_type = src_account_type,",
+                "          balance = src_balance,",
+                "          account_hash = src_hash,",
+                "          created_at,",
+                "          updated_at",
+                "     )) ~> sink1",
+                "alterRow1 sink(allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     input(",
+                "          account_id as integer,",
+                "          customer_id as integer,",
+                "          account_type as string,",
+                "          balance as decimal(18,2),",
+                "          account_hash as long,",
+                "          created_at as timestamp,",
+                "          updated_at as timestamp",
+                "     ),",
+                "     deletable:false,",
+                "     insertable:false,",
+                "     updateable:true,",
+                "     upsertable:false,",
+                "     keys:['account_id'],",
+                "     format: 'table',",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true,",
+                "     errorHandlingOption: 'stopOnFirstError',",
+                "     mapColumn(",
+                "          account_id = src_account_id,",
+                "          customer_id = src_customer_id,",
+                "          account_type = src_account_type,",
+                "          balance = src_balance,",
+                "          account_hash = src_hash,",
+                "          updated_at",
+                "     )) ~> sink2"
+            ]
+        }
+    },
+    "type": "Microsoft.DataFactory/factories/dataflows"
+}

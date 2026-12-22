@@ -1,0 +1,75 @@
+{
+    "name": "dataflow1_accounts",
+    "properties": {
+        "type": "MappingDataFlow",
+        "typeProperties": {
+            "sources": [
+                {
+                    "dataset": {
+                        "referenceName": "ds_accounts_csv",
+                        "type": "DatasetReference"
+                    },
+                    "name": "source1"
+                }
+            ],
+            "sinks": [
+                {
+                    "dataset": {
+                        "referenceName": "ds_accounts_parquet",
+                        "type": "DatasetReference"
+                    },
+                    "name": "sink1"
+                }
+            ],
+            "transformations": [
+                {
+                    "name": "derivedColumn1"
+                },
+                {
+                    "name": "window1"
+                },
+                {
+                    "name": "split1"
+                },
+                {
+                    "name": "select1"
+                }
+            ],
+            "scriptLines": [
+                "source(output(",
+                "          account_id as integer,",
+                "          customer_id as integer,",
+                "          account_type as string,",
+                "          balance as double",
+                "     ),",
+                "     allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     ignoreNoFilesFound: false) ~> source1",
+                "source1 derive(each(match(type=='string'), $$ = iif(isNull($$) || trim($$) == '', toString(null()), trim($$)))) ~> derivedColumn1",
+                "derivedColumn1 window(over(account_id),",
+                "     asc(account_id, true),",
+                "     row_num = rowNumber()) ~> window1",
+                "window1 split(row_num==1,",
+                "     disjoint: false) ~> split1@(unique, duplicates)",
+                "split1@unique select(mapColumn(",
+                "          account_id,",
+                "          customer_id,",
+                "          account_type,",
+                "          balance",
+                "     ),",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true) ~> select1",
+                "select1 sink(allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     format: 'parquet',",
+                "     truncate: true,",
+                "     umask: 0022,",
+                "     preCommands: [],",
+                "     postCommands: [],",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true) ~> sink1"
+            ]
+        }
+    },
+    "type": "Microsoft.DataFactory/factories/dataflows"
+}

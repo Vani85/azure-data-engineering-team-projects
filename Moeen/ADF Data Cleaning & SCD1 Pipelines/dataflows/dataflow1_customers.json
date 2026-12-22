@@ -1,0 +1,80 @@
+{
+    "name": "dataflow1_customers",
+    "properties": {
+        "type": "MappingDataFlow",
+        "typeProperties": {
+            "sources": [
+                {
+                    "dataset": {
+                        "referenceName": "ds_customers_csv",
+                        "type": "DatasetReference"
+                    },
+                    "name": "source1"
+                }
+            ],
+            "sinks": [
+                {
+                    "dataset": {
+                        "referenceName": "ds_customers_parquet",
+                        "type": "DatasetReference"
+                    },
+                    "name": "sink1"
+                }
+            ],
+            "transformations": [
+                {
+                    "name": "nullstrings"
+                },
+                {
+                    "name": "window1"
+                },
+                {
+                    "name": "split1"
+                },
+                {
+                    "name": "select1"
+                }
+            ],
+            "scriptLines": [
+                "source(output(",
+                "          customer_id as integer,",
+                "          first_name as string,",
+                "          last_name as string,",
+                "          address as string,",
+                "          city as string,",
+                "          state as string,",
+                "          zip as string",
+                "     ),",
+                "     allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     ignoreNoFilesFound: false) ~> source1",
+                "source1 derive(each(match(type=='string'), $$ = iif(isNull($$) || trim($$) == '', toString(null()), trim($$)))) ~> nullstrings",
+                "nullstrings window(over(customer_id),",
+                "     asc(first_name, true),",
+                "     row_num = rowNumber()) ~> window1",
+                "window1 split(row_num==1,",
+                "     disjoint: false) ~> split1@(unique, duplicates)",
+                "split1@unique select(mapColumn(",
+                "          customer_id,",
+                "          first_name,",
+                "          last_name,",
+                "          address,",
+                "          city,",
+                "          state,",
+                "          zip",
+                "     ),",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true) ~> select1",
+                "select1 sink(allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     format: 'parquet',",
+                "     umask: 0022,",
+                "     preCommands: [],",
+                "     postCommands: [],",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true) ~> sink1"
+            ]
+        }
+    },
+    "type": "Microsoft.DataFactory/factories/dataflows"
+}

@@ -1,0 +1,72 @@
+{
+    "name": "dataflow1_loans",
+    "properties": {
+        "type": "MappingDataFlow",
+        "typeProperties": {
+            "sources": [
+                {
+                    "dataset": {
+                        "referenceName": "ds_loans_csv",
+                        "type": "DatasetReference"
+                    },
+                    "name": "source1"
+                }
+            ],
+            "sinks": [
+                {
+                    "dataset": {
+                        "referenceName": "ds_loans_parquet",
+                        "type": "DatasetReference"
+                    },
+                    "name": "sink1"
+                }
+            ],
+            "transformations": [
+                {
+                    "name": "window1"
+                },
+                {
+                    "name": "split1"
+                },
+                {
+                    "name": "select1"
+                }
+            ],
+            "scriptLines": [
+                "source(output(",
+                "          loan_id as integer,",
+                "          customer_id as integer,",
+                "          loan_amount as double,",
+                "          interest_rate as float,",
+                "          loan_term as integer",
+                "     ),",
+                "     allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     ignoreNoFilesFound: false) ~> source1",
+                "source1 window(over(loan_id),",
+                "     asc(loan_id, true),",
+                "     row_num = rowNumber()) ~> window1",
+                "window1 split(row_num==1,",
+                "     disjoint: false) ~> split1@(unique, duplicates)",
+                "split1@unique select(mapColumn(",
+                "          loan_id,",
+                "          customer_id,",
+                "          loan_amount,",
+                "          interest_rate,",
+                "          loan_term",
+                "     ),",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true) ~> select1",
+                "select1 sink(allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     format: 'parquet',",
+                "     umask: 0022,",
+                "     preCommands: [],",
+                "     postCommands: [],",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true) ~> sink1"
+            ]
+        }
+    },
+    "type": "Microsoft.DataFactory/factories/dataflows"
+}

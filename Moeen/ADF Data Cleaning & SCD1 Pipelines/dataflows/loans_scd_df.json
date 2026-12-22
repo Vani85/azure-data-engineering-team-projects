@@ -1,0 +1,173 @@
+{
+    "name": "loans_scd_df",
+    "properties": {
+        "type": "MappingDataFlow",
+        "typeProperties": {
+            "sources": [
+                {
+                    "dataset": {
+                        "referenceName": "ds_loans_parquet",
+                        "type": "DatasetReference"
+                    },
+                    "name": "source1"
+                },
+                {
+                    "dataset": {
+                        "referenceName": "AzureSqlTable2",
+                        "type": "DatasetReference"
+                    },
+                    "name": "source2"
+                }
+            ],
+            "sinks": [
+                {
+                    "dataset": {
+                        "referenceName": "AzureSqlTable2",
+                        "type": "DatasetReference"
+                    },
+                    "name": "sink1"
+                },
+                {
+                    "dataset": {
+                        "referenceName": "AzureSqlTable2",
+                        "type": "DatasetReference"
+                    },
+                    "name": "sink2"
+                }
+            ],
+            "transformations": [
+                {
+                    "name": "rename"
+                },
+                {
+                    "name": "hashing"
+                },
+                {
+                    "name": "join1"
+                },
+                {
+                    "name": "conditionalsplit"
+                },
+                {
+                    "name": "alterRow1"
+                },
+                {
+                    "name": "todecimal"
+                },
+                {
+                    "name": "derivedColumn1"
+                },
+                {
+                    "name": "derivedColumn2"
+                }
+            ],
+            "scriptLines": [
+                "source(output(",
+                "          loan_id as integer,",
+                "          customer_id as integer,",
+                "          loan_amount as double,",
+                "          interest_rate as float,",
+                "          loan_term as integer",
+                "     ),",
+                "     allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     ignoreNoFilesFound: false,",
+                "     format: 'parquet') ~> source1",
+                "source(output(",
+                "          loan_id as integer,",
+                "          loans_hash as long",
+                "     ),",
+                "     allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     isolationLevel: 'READ_UNCOMMITTED',",
+                "     query: 'SELECT loan_id, loans_hash FROM dbo.loans_gold',",
+                "     format: 'query') ~> source2",
+                "source1 select(mapColumn(",
+                "          src_loan_id = loan_id,",
+                "          src_customer_id = customer_id,",
+                "          src_loan_amount = loan_amount,",
+                "          src_interest_rate = interest_rate,",
+                "          src_loan_term = loan_term",
+                "     ),",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true) ~> rename",
+                "todecimal derive(src_hash = crc32(src_loan_id, src_customer_id, src_loan_amount, src_interest_rate, src_loan_term)) ~> hashing",
+                "hashing, source2 join(src_loan_id == loan_id,",
+                "     joinType:'left',",
+                "     matchType:'exact',",
+                "     ignoreSpaces: false,",
+                "     broadcast: 'auto')~> join1",
+                "join1 split(isNull(loan_id),",
+                "     loan_id==src_loan_id && src_hash!=loans_hash,",
+                "     disjoint: false) ~> conditionalsplit@(insert, update)",
+                "derivedColumn2 alterRow(updateIf(1==1)) ~> alterRow1",
+                "rename derive(src_loan_amount = toDecimal(round(src_loan_amount, 2), 18, 2),",
+                "          src_interest_rate = toDecimal(round(src_interest_rate, 2), 18, 10)) ~> todecimal",
+                "conditionalsplit@insert derive(created_at = currentTimestamp(),",
+                "          updated_at = currentTimestamp()) ~> derivedColumn1",
+                "conditionalsplit@update derive(updated_at = currentTimestamp()) ~> derivedColumn2",
+                "derivedColumn1 sink(allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     input(",
+                "          loan_id as integer,",
+                "          customer_id as integer,",
+                "          loan_amount as decimal(18,2),",
+                "          interest_rate as decimal(18,10),",
+                "          loan_term as integer,",
+                "          loans_hash as long,",
+                "          created_at as timestamp,",
+                "          updated_at as timestamp",
+                "     ),",
+                "     deletable:false,",
+                "     insertable:true,",
+                "     updateable:false,",
+                "     upsertable:false,",
+                "     format: 'table',",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true,",
+                "     errorHandlingOption: 'stopOnFirstError',",
+                "     mapColumn(",
+                "          loan_id = src_loan_id,",
+                "          customer_id = src_customer_id,",
+                "          loan_amount = src_loan_amount,",
+                "          interest_rate = src_interest_rate,",
+                "          loan_term = src_loan_term,",
+                "          loans_hash = src_hash,",
+                "          created_at,",
+                "          updated_at",
+                "     )) ~> sink1",
+                "alterRow1 sink(allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     input(",
+                "          loan_id as integer,",
+                "          customer_id as integer,",
+                "          loan_amount as decimal(18,2),",
+                "          interest_rate as decimal(18,10),",
+                "          loan_term as integer,",
+                "          loans_hash as long,",
+                "          created_at as timestamp,",
+                "          updated_at as timestamp",
+                "     ),",
+                "     deletable:false,",
+                "     insertable:false,",
+                "     updateable:true,",
+                "     upsertable:false,",
+                "     keys:['loan_id'],",
+                "     format: 'table',",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true,",
+                "     errorHandlingOption: 'stopOnFirstError',",
+                "     mapColumn(",
+                "          loan_id = src_loan_id,",
+                "          customer_id = src_customer_id,",
+                "          loan_amount = src_loan_amount,",
+                "          interest_rate = src_interest_rate,",
+                "          loan_term = src_loan_term,",
+                "          loans_hash = src_hash,",
+                "          updated_at",
+                "     )) ~> sink2"
+            ]
+        }
+    },
+    "type": "Microsoft.DataFactory/factories/dataflows"
+}

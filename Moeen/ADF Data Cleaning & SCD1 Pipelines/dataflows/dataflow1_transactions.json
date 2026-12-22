@@ -1,0 +1,76 @@
+{
+    "name": "dataflow1_transactions",
+    "properties": {
+        "type": "MappingDataFlow",
+        "typeProperties": {
+            "sources": [
+                {
+                    "dataset": {
+                        "referenceName": "ds_transactions_csv",
+                        "type": "DatasetReference"
+                    },
+                    "name": "source1"
+                }
+            ],
+            "sinks": [
+                {
+                    "dataset": {
+                        "referenceName": "ds_transactions_parquet",
+                        "type": "DatasetReference"
+                    },
+                    "name": "sink1"
+                }
+            ],
+            "transformations": [
+                {
+                    "name": "nulls"
+                },
+                {
+                    "name": "window1"
+                },
+                {
+                    "name": "split1"
+                },
+                {
+                    "name": "select1"
+                }
+            ],
+            "scriptLines": [
+                "source(output(",
+                "          transaction_id as integer,",
+                "          account_id as integer,",
+                "          transaction_date as date,",
+                "          transaction_amount as double,",
+                "          transaction_type as string",
+                "     ),",
+                "     allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     ignoreNoFilesFound: false) ~> source1",
+                "source1 derive(each(match(type=='string'), $$ = iif(isNull($$) || trim($$) == '', toString(null()), trim($$)))) ~> nulls",
+                "nulls window(over(transaction_id),",
+                "     desc(transaction_date, true),",
+                "     row_num = rowNumber()) ~> window1",
+                "window1 split(row_num==1,",
+                "     disjoint: false) ~> split1@(unique, duplicates)",
+                "split1@unique select(mapColumn(",
+                "          transaction_id,",
+                "          account_id,",
+                "          transaction_date,",
+                "          transaction_amount,",
+                "          transaction_type",
+                "     ),",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true) ~> select1",
+                "select1 sink(allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     format: 'parquet',",
+                "     umask: 0022,",
+                "     preCommands: [],",
+                "     postCommands: [],",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true) ~> sink1"
+            ]
+        }
+    },
+    "type": "Microsoft.DataFactory/factories/dataflows"
+}
