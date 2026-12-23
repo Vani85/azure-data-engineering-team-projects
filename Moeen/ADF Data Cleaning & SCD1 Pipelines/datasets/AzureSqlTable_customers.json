@@ -1,0 +1,62 @@
+{
+    "name": "AzureSqlTable_customers",
+    "properties": {
+        "linkedServiceName": {
+            "referenceName": "AzureSqlDatabase1",
+            "type": "LinkedServiceReference"
+        },
+        "annotations": [],
+        "type": "AzureSqlTable",
+        "schema": [
+            {
+                "name": "customer_id",
+                "type": "int",
+                "precision": 10
+            },
+            {
+                "name": "first_name",
+                "type": "varchar"
+            },
+            {
+                "name": "last_name",
+                "type": "varchar"
+            },
+            {
+                "name": "address",
+                "type": "varchar"
+            },
+            {
+                "name": "city",
+                "type": "varchar"
+            },
+            {
+                "name": "state",
+                "type": "varchar"
+            },
+            {
+                "name": "zip",
+                "type": "varchar"
+            },
+            {
+                "name": "customers_hash",
+                "type": "bigint",
+                "precision": 19
+            },
+            {
+                "name": "created_at",
+                "type": "datetime2",
+                "scale": 7
+            },
+            {
+                "name": "updated_at",
+                "type": "datetime2",
+                "scale": 7
+            }
+        ],
+        "typeProperties": {
+            "schema": "dbo",
+            "table": "customers_gold"
+        }
+    },
+    "type": "Microsoft.DataFactory/factories/datasets"
+}
