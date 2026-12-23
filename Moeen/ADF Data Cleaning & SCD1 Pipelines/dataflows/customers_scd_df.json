@@ -1,0 +1,179 @@
+{
+    "name": "customers_scd_df",
+    "properties": {
+        "type": "MappingDataFlow",
+        "typeProperties": {
+            "sources": [
+                {
+                    "dataset": {
+                        "referenceName": "ds_customers_parquet",
+                        "type": "DatasetReference"
+                    },
+                    "name": "silvercustomers"
+                },
+                {
+                    "dataset": {
+                        "referenceName": "AzureSqlTable_customers",
+                        "type": "DatasetReference"
+                    },
+                    "name": "targetcustomers"
+                }
+            ],
+            "sinks": [
+                {
+                    "dataset": {
+                        "referenceName": "AzureSqlTable_customers",
+                        "type": "DatasetReference"
+                    },
+                    "name": "sink1"
+                },
+                {
+                    "dataset": {
+                        "referenceName": "AzureSqlTable_customers",
+                        "type": "DatasetReference"
+                    },
+                    "name": "sink2"
+                }
+            ],
+            "transformations": [
+                {
+                    "name": "renamed"
+                },
+                {
+                    "name": "generatehash"
+                },
+                {
+                    "name": "join1"
+                },
+                {
+                    "name": "split1"
+                },
+                {
+                    "name": "alterRow1"
+                },
+                {
+                    "name": "createdupdated"
+                },
+                {
+                    "name": "updatedat"
+                }
+            ],
+            "scriptLines": [
+                "source(output(",
+                "          customer_id as integer,",
+                "          first_name as string,",
+                "          last_name as string,",
+                "          address as string,",
+                "          city as string,",
+                "          state as string,",
+                "          zip as string",
+                "     ),",
+                "     allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     ignoreNoFilesFound: false,",
+                "     format: 'parquet') ~> silvercustomers",
+                "source(output(",
+                "          customer_id as integer,",
+                "          customers_hash as long",
+                "     ),",
+                "     allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     isolationLevel: 'READ_UNCOMMITTED',",
+                "     query: 'SELECT customer_id, customers_hash FROM dbo.customers_gold',",
+                "     format: 'query') ~> targetcustomers",
+                "silvercustomers select(mapColumn(",
+                "          src_customer_id = customer_id,",
+                "          src_first_name = first_name,",
+                "          src_last_name = last_name,",
+                "          src_address = address,",
+                "          src_city = city,",
+                "          src_state = state,",
+                "          src_zip = zip",
+                "     ),",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true) ~> renamed",
+                "renamed derive(src_hash = crc32(src_customer_id, src_first_name, src_last_name, src_address, src_city, src_state, src_zip)) ~> generatehash",
+                "generatehash, targetcustomers join(src_customer_id == customer_id,",
+                "     joinType:'left',",
+                "     matchType:'exact',",
+                "     ignoreSpaces: false,",
+                "     broadcast: 'auto')~> join1",
+                "join1 split(isNull(customer_id),",
+                "     src_customer_id == customer_id && src_hash != customers_hash,",
+                "     disjoint: false) ~> split1@(insert, update)",
+                "updatedat alterRow(updateIf(1==1)) ~> alterRow1",
+                "split1@insert derive(created_at = currentTimestamp(),",
+                "          updated_at = currentTimestamp()) ~> createdupdated",
+                "split1@update derive(updated_at = currentTimestamp()) ~> updatedat",
+                "createdupdated sink(allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     input(",
+                "          customer_id as integer,",
+                "          first_name as string,",
+                "          last_name as string,",
+                "          address as string,",
+                "          city as string,",
+                "          state as string,",
+                "          zip as string,",
+                "          customers_hash as long,",
+                "          created_at as timestamp,",
+                "          updated_at as timestamp",
+                "     ),",
+                "     deletable:false,",
+                "     insertable:true,",
+                "     updateable:false,",
+                "     upsertable:false,",
+                "     format: 'table',",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true,",
+                "     errorHandlingOption: 'stopOnFirstError',",
+                "     mapColumn(",
+                "          customer_id = src_customer_id,",
+                "          first_name = src_first_name,",
+                "          last_name = src_last_name,",
+                "          address = src_address,",
+                "          city = src_city,",
+                "          state = src_state,",
+                "          zip = src_zip,",
+                "          customers_hash = src_hash,",
+                "          created_at,",
+                "          updated_at",
+                "     )) ~> sink1",
+                "alterRow1 sink(allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     input(",
+                "          customer_id as integer,",
+                "          first_name as string,",
+                "          last_name as string,",
+                "          address as string,",
+                "          city as string,",
+                "          state as string,",
+                "          zip as string,",
+                "          customers_hash as long,",
+                "          created_at as timestamp,",
+                "          updated_at as timestamp",
+                "     ),",
+                "     deletable:false,",
+                "     insertable:false,",
+                "     updateable:true,",
+                "     upsertable:false,",
+                "     keys:['customer_id'],",
+                "     format: 'table',",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true,",
+                "     errorHandlingOption: 'stopOnFirstError',",
+                "     mapColumn(",
+                "          customer_id = src_customer_id,",
+                "          first_name = src_first_name,",
+                "          last_name = src_last_name,",
+                "          address = src_address,",
+                "          city = src_city,",
+                "          state = src_state,",
+                "          zip = src_zip,",
+                "          customers_hash = src_hash,",
+                "          updated_at",
+                "     )) ~> sink2"
+            ]
+        }
+    }
+}
