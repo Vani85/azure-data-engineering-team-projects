@@ -1,0 +1,25 @@
+{
+    "name": "trg_loans_file",
+    "properties": {
+        "annotations": [],
+        "runtimeState": "Started",
+        "pipelines": [
+            {
+                "pipelineReference": {
+                    "referenceName": "bronze_to_gold_loans",
+                    "type": "PipelineReference"
+                }
+            }
+        ],
+        "type": "BlobEventsTrigger",
+        "typeProperties": {
+            "blobPathBeginsWith": "/proj1/blobs/bronze/loans.csv",
+            "blobPathEndsWith": ".csv",
+            "ignoreEmptyBlobs": true,
+            "scope": "/subscriptions/<subscription-id>/resourceGroups/testresource1/providers/Microsoft.Storage/storageAccounts/myadlsgentwostorage",
+            "events": [
+                "Microsoft.Storage.BlobCreated"
+            ]
+        }
+    }
+}
