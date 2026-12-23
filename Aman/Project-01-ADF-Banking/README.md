@@ -20,7 +20,7 @@ Architecture: Documentation/architecture.png
 
 ## Setup
 1. Create a training Azure Data Factory, ADLS Gen2 account, and Azure SQL database.
-2. Run SQL/create_tables.sql in the training database.
+2. Run SQL/create_tables.sql in the training database. That script drops and recreates dbo.Customers, dbo.Accounts, dbo.Loans, dbo.LoanPayments, dbo.Transactions, and the matching Rejected tables.
 3. Upload the SampleData CSV files to the source container used by dataset `rawdata`.
 4. Open the linked services and replace the placeholder server, database, user, and storage URL with training values. Store secrets in the training environment. Do not commit passwords or keys.
 5. Import or publish the files under ADF/. Keep the exported folder names.
@@ -64,7 +64,7 @@ Exported ADF names were kept as published.
 | ADF/factory/rayadfv2.json | Data factory export |
 | ADF/dataset/ | Source, bronze, silver, reject, and SQL datasets |
 | Documentation/project-walkthrough.md | Step-by-step notes for the customer path |
-| SQL/create_tables.sql | Training table definitions |
+| SQL/create_tables.sql | Drop and create the current and rejected SQL tables |
 | SQL/check_current_customer.sql | Customer SCD Type 1 check |
 
 This export has no trigger folder.
