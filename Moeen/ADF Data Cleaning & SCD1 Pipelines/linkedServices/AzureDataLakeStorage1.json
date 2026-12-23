@@ -1,15 +1,19 @@
 {
     "name": "AzureDataLakeStorage1",
+    "type": "Microsoft.DataFactory/factories/linkedservices",
     "properties": {
         "annotations": [],
         "type": "AzureBlobFS",
         "typeProperties": {
             "url": "https://myadlsgentwostorage.dfs.core.windows.net/",
             "accountKey": {
-                "type": "SecureString",
-                "value": "<not exported - set in Data Factory>"
+                "type": "AzureKeyVaultSecret",
+                "store": {
+                    "referenceName": "AzureKeyVault1",
+                    "type": "LinkedServiceReference"
+                },
+                "secretName": "adls-account-key"
             }
         }
-    },
-    "type": "Microsoft.DataFactory/factories/linkedServices"
+    }
 }
