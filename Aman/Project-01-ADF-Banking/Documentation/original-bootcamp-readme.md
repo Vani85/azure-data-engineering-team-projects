@@ -2,6 +2,8 @@
 
 Bootcamp Project 1
 
+Use the project README for the current GitHub submission. This file is the earlier project note. Connection values in the ADF export are placeholders.
+
 ## Overview
 
 This project is an Azure data pipeline for customer account analysis. It copies customer, account, loan, loan payment, and transaction files from a backend team's storage account into Azure Data Lake Storage, cleans the data in Azure Data Factory, and loads SQL with insert and update logic. Azure Key Vault stores connection strings and credentials.
