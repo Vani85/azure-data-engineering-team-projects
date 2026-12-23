@@ -9,8 +9,6 @@
 	},
 	"location": "eastus",
 	"identity": {
-		"type": "SystemAssigned",
-		"principalId": "2fc8872b-92dd-409c-9048-8a17e3311a74",
-		"tenantId": "391ab182-943a-4226-9aca-1cd10e54e1db"
+		"type": "SystemAssigned"
 	}
 }
