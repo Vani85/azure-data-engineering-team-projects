@@ -1,0 +1,109 @@
+{
+	"name": "acc_silver_df",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "accparquet",
+						"type": "DatasetReference"
+					},
+					"name": "accsrc"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "accsilver",
+						"type": "DatasetReference"
+					},
+					"name": "accsilver"
+				},
+				{
+					"dataset": {
+						"referenceName": "accreject",
+						"type": "DatasetReference"
+					},
+					"name": "accreject"
+				}
+			],
+			"transformations": [
+				{
+					"name": "accountsplit"
+				},
+				{
+					"name": "accountwindow"
+				},
+				{
+					"name": "accountdedup"
+				},
+				{
+					"name": "accountinvalidreason"
+				},
+				{
+					"name": "accountremoverownum"
+				},
+				{
+					"name": "accountduplicatereason"
+				},
+				{
+					"name": "acchash"
+				},
+				{
+					"name": "accountrejection"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          account_id as integer,",
+				"          customer_id as integer,",
+				"          account_type as string,",
+				"          balance as float",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> accsrc",
+				"accsrc split(!isNull(account_id) && !isNull(customer_id) && !isNull(account_type) && trim(account_type) != '' && !isNull(balance) && balance >= 0,",
+				"     disjoint: false) ~> accountsplit@(validaccounts, invalidaccounts)",
+				"accountsplit@validaccounts window(over(account_id),",
+				"     asc(customer_id, true),",
+				"     asc(account_type, true),",
+				"     asc(balance, true),",
+				"     row_num = rowNumber()) ~> accountwindow",
+				"accountwindow split(row_num == 1,",
+				"     row_num > 1,",
+				"     disjoint: false) ~> accountdedup@(uniqueaccounts, duplicateaccounts)",
+				"accountsplit@invalidaccounts derive(rejection_reason = 'Missing required account fields or invalid balance') ~> accountinvalidreason",
+				"accountdedup@duplicateaccounts select(mapColumn(",
+				"          account_id,",
+				"          customer_id,",
+				"          account_type,",
+				"          balance",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> accountremoverownum",
+				"accountremoverownum derive(rejection_reason = 'Duplicate Account ID') ~> accountduplicatereason",
+				"accountdedup@uniqueaccounts derive(hash = crc32(account_id, customer_id, account_type, balance)) ~> acchash",
+				"accountduplicatereason, accountinvalidreason union(byName: true)~> accountrejection",
+				"acchash sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> accsilver",
+				"accountrejection sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> accreject"
+			]
+		}
+	}
+}

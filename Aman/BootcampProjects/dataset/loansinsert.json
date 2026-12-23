@@ -1,0 +1,66 @@
+{
+	"name": "loansinsert",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "AzureSqlDatabase1",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "AzureSqlTable",
+		"schema": [
+			{
+				"name": "loan_id",
+				"type": "int",
+				"precision": 10
+			},
+			{
+				"name": "customer_id",
+				"type": "int",
+				"precision": 10
+			},
+			{
+				"name": "loan_amount",
+				"type": "float",
+				"precision": 15
+			},
+			{
+				"name": "interest_rate",
+				"type": "float",
+				"precision": 15
+			},
+			{
+				"name": "loan_term",
+				"type": "int",
+				"precision": 10
+			},
+			{
+				"name": "hash",
+				"type": "bigint",
+				"precision": 19
+			},
+			{
+				"name": "created_at",
+				"type": "datetime2",
+				"scale": 0
+			},
+			{
+				"name": "created_by",
+				"type": "varchar"
+			},
+			{
+				"name": "updated_at",
+				"type": "datetime2",
+				"scale": 0
+			},
+			{
+				"name": "updated_by",
+				"type": "varchar"
+			}
+		],
+		"typeProperties": {
+			"schema": "dbo",
+			"table": "Loans"
+		}
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}

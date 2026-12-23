@@ -1,0 +1,172 @@
+{
+	"name": "loans_gold_df",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "loansparquet",
+						"type": "DatasetReference"
+					},
+					"name": "loanssource"
+				},
+				{
+					"linkedService": {
+						"referenceName": "AzureSqlDatabase1",
+						"type": "LinkedServiceReference"
+					},
+					"name": "loansTarget"
+				}
+			],
+			"sinks": [
+				{
+					"linkedService": {
+						"referenceName": "AzureSqlDatabase1",
+						"type": "LinkedServiceReference"
+					},
+					"name": "loansinsert",
+					"rejectedDataLinkedService": {
+						"referenceName": "AzureDataLakeStorage1",
+						"type": "LinkedServiceReference"
+					}
+				},
+				{
+					"linkedService": {
+						"referenceName": "AzureSqlDatabase1",
+						"type": "LinkedServiceReference"
+					},
+					"name": "loansupdate",
+					"rejectedDataLinkedService": {
+						"referenceName": "AzureDataLakeStorage1",
+						"type": "LinkedServiceReference"
+					}
+				}
+			],
+			"transformations": [
+				{
+					"name": "loansselect"
+				},
+				{
+					"name": "loansjoin"
+				},
+				{
+					"name": "loanssplit"
+				},
+				{
+					"name": "loansuinsertaudit"
+				},
+				{
+					"name": "loansupdateaudit"
+				},
+				{
+					"name": "loansalterRow"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          loan_id as integer,",
+				"          customer_id as integer,",
+				"          loan_amount as float,",
+				"          interest_rate as float,",
+				"          loan_term as integer,",
+				"          row_num as integer,",
+				"          hash as long",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> loanssource",
+				"source(output(",
+				"          loan_id as integer,",
+				"          customer_id as integer,",
+				"          loan_amount as double,",
+				"          interest_rate as double,",
+				"          loan_term as integer,",
+				"          hash as long,",
+				"          created_at as timestamp,",
+				"          created_by as string,",
+				"          updated_at as timestamp,",
+				"          updated_by as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'table',",
+				"     store: 'sqlserver',",
+				"     schemaName: 'dbo',",
+				"     tableName: 'Loans',",
+				"     isolationLevel: 'READ_UNCOMMITTED') ~> loansTarget",
+				"loanssource select(mapColumn(",
+				"          src_loan_id = loan_id,",
+				"          src_customer_id = customer_id,",
+				"          src_loan_amount = loan_amount,",
+				"          src_interest_rate = interest_rate,",
+				"          src_loan_term = loan_term,",
+				"          src_hash = hash",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> loansselect",
+				"loansselect, loansTarget join(src_loan_id == loan_id,",
+				"     joinType:'left',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> loansjoin",
+				"loansjoin split(isNull(loan_id),",
+				"     !isNull(loan_id) && src_hash != hash,",
+				"     disjoint: false) ~> loanssplit@(insert, update)",
+				"loanssplit@insert derive(created_by = 'ADF pipeline',",
+				"          created_at = currentTimestamp()) ~> loansuinsertaudit",
+				"loanssplit@update derive(updated_at = currentTimestamp(),",
+				"          updated_by = 'ADF Pipeline') ~> loansupdateaudit",
+				"loansupdateaudit alterRow(updateIf(1==1)) ~> loansalterRow",
+				"loansuinsertaudit sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'table',",
+				"     store: 'sqlserver',",
+				"     schemaName: 'dbo',",
+				"     tableName: 'Loans',",
+				"     insertable: true,",
+				"     updateable: false,",
+				"     deletable: false,",
+				"     upsertable: false,",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          loan_id = src_loan_id,",
+				"          customer_id = src_customer_id,",
+				"          loan_amount = src_loan_amount,",
+				"          interest_rate = src_interest_rate,",
+				"          loan_term = src_loan_term,",
+				"          hash = src_hash,",
+				"          created_at,",
+				"          created_by",
+				"     )) ~> loansinsert",
+				"loansalterRow sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'table',",
+				"     store: 'sqlserver',",
+				"     schemaName: 'dbo',",
+				"     tableName: 'Loans',",
+				"     insertable: false,",
+				"     updateable: true,",
+				"     deletable: false,",
+				"     upsertable: false,",
+				"     keys:['loan_id'],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          loan_id = src_loan_id,",
+				"          customer_id = src_customer_id,",
+				"          loan_amount = src_loan_amount,",
+				"          interest_rate = src_interest_rate,",
+				"          loan_term = src_loan_term,",
+				"          hash = src_hash,",
+				"          updated_at,",
+				"          updated_by",
+				"     )) ~> loansupdate"
+			]
+		}
+	}
+}

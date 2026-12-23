@@ -1,0 +1,109 @@
+{
+	"name": "loanpayment_silver_df",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "loanpaymentparquet",
+						"type": "DatasetReference"
+					},
+					"name": "loanpaymentsrc"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "loanpaymentsilver",
+						"type": "DatasetReference"
+					},
+					"name": "loanpaymentsilver"
+				},
+				{
+					"dataset": {
+						"referenceName": "loanpaymentreject",
+						"type": "DatasetReference"
+					},
+					"name": "loanpaymentreject"
+				}
+			],
+			"transformations": [
+				{
+					"name": "paymentsplit"
+				},
+				{
+					"name": "paymentwindow"
+				},
+				{
+					"name": "paymentdedup"
+				},
+				{
+					"name": "paymentinvalidreason"
+				},
+				{
+					"name": "paymentremoverownum"
+				},
+				{
+					"name": "paymentduplicatereason"
+				},
+				{
+					"name": "loanpaymenthash"
+				},
+				{
+					"name": "loanpaymentrejection"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          payment_id as integer,",
+				"          loan_id as integer,",
+				"          payment_date as date,",
+				"          payment_amount as float",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> loanpaymentsrc",
+				"loanpaymentsrc split(!isNull(payment_id) && !isNull(loan_id) && !isNull(payment_date) && !isNull(payment_amount) && payment_amount >= 0,",
+				"     disjoint: false) ~> paymentsplit@(validpayments, invalidpayments)",
+				"paymentsplit@validpayments window(over(payment_id),",
+				"     asc(payment_date, true),",
+				"     asc(loan_id, true),",
+				"     asc(payment_amount, true),",
+				"     row_num = rowNumber()) ~> paymentwindow",
+				"paymentwindow split(row_num == 1,",
+				"     row_num > 1,",
+				"     disjoint: false) ~> paymentdedup@(uniquepayments, duplicatepayments)",
+				"paymentsplit@invalidpayments derive(rejection_reason = 'Missing required payment fields or invalid payment amount') ~> paymentinvalidreason",
+				"paymentdedup@duplicatepayments select(mapColumn(",
+				"          payment_id,",
+				"          loan_id,",
+				"          payment_date,",
+				"          payment_amount",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> paymentremoverownum",
+				"paymentremoverownum derive(rejection_reason = 'Duplicate Payment ID') ~> paymentduplicatereason",
+				"paymentdedup@uniquepayments derive(hash = crc32(payment_id, loan_id, payment_date, payment_amount)) ~> loanpaymenthash",
+				"paymentduplicatereason, paymentinvalidreason union(byName: true)~> loanpaymentrejection",
+				"loanpaymenthash sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> loanpaymentsilver",
+				"loanpaymentrejection sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> loanpaymentreject"
+			]
+		}
+	}
+}

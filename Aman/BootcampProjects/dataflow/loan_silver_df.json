@@ -1,0 +1,112 @@
+{
+	"name": "loan_silver_df",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "loanparquet",
+						"type": "DatasetReference"
+					},
+					"name": "loansrc"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "loanssilver",
+						"type": "DatasetReference"
+					},
+					"name": "loanssilver"
+				},
+				{
+					"dataset": {
+						"referenceName": "loansreject",
+						"type": "DatasetReference"
+					},
+					"name": "loansreject"
+				}
+			],
+			"transformations": [
+				{
+					"name": "loansplit"
+				},
+				{
+					"name": "loanwindow"
+				},
+				{
+					"name": "loandedup"
+				},
+				{
+					"name": "loaninvalidreason"
+				},
+				{
+					"name": "loanremoverownum"
+				},
+				{
+					"name": "loanduplicatereason"
+				},
+				{
+					"name": "loanhash"
+				},
+				{
+					"name": "loanrejection"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          loan_id as integer,",
+				"          customer_id as integer,",
+				"          loan_amount as float,",
+				"          interest_rate as float,",
+				"          loan_term as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> loansrc",
+				"loansrc split(!isNull(loan_id) && !isNull(customer_id) && !isNull(loan_amount) && loan_amount > 0 && !isNull(interest_rate) && interest_rate >= 0 && !isNull(loan_term) && loan_term > 0,",
+				"     disjoint: false) ~> loansplit@(validloans, invalidloans)",
+				"loansplit@validloans window(over(loan_id),",
+				"     asc(customer_id, true),",
+				"     asc(loan_amount, true),",
+				"     asc(interest_rate, true),",
+				"     asc(loan_term, true),",
+				"     row_num = rowNumber()) ~> loanwindow",
+				"loanwindow split(row_num == 1,",
+				"     row_num > 1,",
+				"     disjoint: false) ~> loandedup@(uniqueloans, duplicateloans)",
+				"loansplit@invalidloans derive(rejection_reason = 'Missing required loan fields or invalid loan values') ~> loaninvalidreason",
+				"loandedup@duplicateloans select(mapColumn(",
+				"          loan_id,",
+				"          customer_id,",
+				"          loan_amount,",
+				"          interest_rate,",
+				"          loan_term",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> loanremoverownum",
+				"loanremoverownum derive(rejection_reason = 'Duplicate Loan ID') ~> loanduplicatereason",
+				"loandedup@uniqueloans derive(hash = crc32(loan_id, customer_id, loan_amount, interest_rate, loan_term)) ~> loanhash",
+				"loanduplicatereason, loaninvalidreason union(byName: true)~> loanrejection",
+				"loanhash sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> loanssilver",
+				"loanrejection sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> loansreject"
+			]
+		}
+	}
+}

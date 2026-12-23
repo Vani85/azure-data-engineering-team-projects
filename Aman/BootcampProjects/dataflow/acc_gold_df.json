@@ -1,0 +1,167 @@
+{
+	"name": "acc_gold_df",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "accsilverparquet",
+						"type": "DatasetReference"
+					},
+					"name": "accsource"
+				},
+				{
+					"linkedService": {
+						"referenceName": "AzureSqlDatabase1",
+						"type": "LinkedServiceReference"
+					},
+					"name": "accTarget"
+				}
+			],
+			"sinks": [
+				{
+					"linkedService": {
+						"referenceName": "AzureSqlDatabase1",
+						"type": "LinkedServiceReference"
+					},
+					"name": "accinsert",
+					"rejectedDataLinkedService": {
+						"referenceName": "AzureDataLakeStorage1",
+						"type": "LinkedServiceReference"
+					}
+				},
+				{
+					"linkedService": {
+						"referenceName": "AzureSqlDatabase1",
+						"type": "LinkedServiceReference"
+					},
+					"name": "accupdate",
+					"rejectedDataLinkedService": {
+						"referenceName": "AzureDataLakeStorage1",
+						"type": "LinkedServiceReference"
+					}
+				}
+			],
+			"transformations": [
+				{
+					"name": "accselect"
+				},
+				{
+					"name": "accjoin"
+				},
+				{
+					"name": "accsplit"
+				},
+				{
+					"name": "accuinsertaudit"
+				},
+				{
+					"name": "accupdateaudit"
+				},
+				{
+					"name": "accalterRow"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          account_id as integer,",
+				"          customer_id as integer,",
+				"          account_type as string,",
+				"          balance as float,",
+				"          row_num as integer,",
+				"          hash as long",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> accsource",
+				"source(output(",
+				"          account_id as integer,",
+				"          customer_id as integer,",
+				"          account_type as string,",
+				"          balance as double,",
+				"          hash as long,",
+				"          created_at as timestamp,",
+				"          created_by as string,",
+				"          updated_at as timestamp,",
+				"          updated_by as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'table',",
+				"     store: 'sqlserver',",
+				"     schemaName: 'dbo',",
+				"     tableName: 'Accounts',",
+				"     isolationLevel: 'READ_UNCOMMITTED') ~> accTarget",
+				"accsource select(mapColumn(",
+				"          src_account_id = account_id,",
+				"          src_customer_id = customer_id,",
+				"          src_account_type = account_type,",
+				"          src_balance = balance,",
+				"          src_hash = hash",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> accselect",
+				"accselect, accTarget join(src_account_id == account_id,",
+				"     joinType:'left',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> accjoin",
+				"accjoin split(isNull(account_id),",
+				"     !isNull(account_id) && src_hash != hash,",
+				"     disjoint: false) ~> accsplit@(insert, update)",
+				"accsplit@insert derive(created_by = 'ADF pipeline',",
+				"          created_at = currentTimestamp()) ~> accuinsertaudit",
+				"accsplit@update derive(updated_at = currentTimestamp(),",
+				"          updated_by = 'ADF Pipeline') ~> accupdateaudit",
+				"accupdateaudit alterRow(updateIf(1==1)) ~> accalterRow",
+				"accuinsertaudit sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'table',",
+				"     store: 'sqlserver',",
+				"     schemaName: 'dbo',",
+				"     tableName: 'Accounts',",
+				"     insertable: true,",
+				"     updateable: false,",
+				"     deletable: false,",
+				"     upsertable: false,",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          account_id = src_account_id,",
+				"          customer_id = src_customer_id,",
+				"          account_type = src_account_type,",
+				"          balance = src_balance,",
+				"          hash = src_hash,",
+				"          created_at,",
+				"          created_by",
+				"     )) ~> accinsert",
+				"accalterRow sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'table',",
+				"     store: 'sqlserver',",
+				"     schemaName: 'dbo',",
+				"     tableName: 'Accounts',",
+				"     insertable: false,",
+				"     updateable: true,",
+				"     deletable: false,",
+				"     upsertable: false,",
+				"     keys:['account_id'],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          account_id = src_account_id,",
+				"          customer_id = src_customer_id,",
+				"          account_type = src_account_type,",
+				"          balance = src_balance,",
+				"          hash = src_hash,",
+				"          updated_at,",
+				"          updated_by",
+				"     )) ~> accupdate"
+			]
+		}
+	}
+}

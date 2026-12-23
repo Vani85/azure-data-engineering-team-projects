@@ -1,0 +1,50 @@
+{
+	"name": "loansparquet",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "AzureDataLakeStorage1",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "Parquet",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"folderPath": "silver/loans",
+				"fileSystem": "accountdata"
+			},
+			"compressionCodec": "snappy"
+		},
+		"schema": [
+			{
+				"name": "loan_id",
+				"type": "INT32"
+			},
+			{
+				"name": "customer_id",
+				"type": "INT32"
+			},
+			{
+				"name": "loan_amount",
+				"type": "FLOAT"
+			},
+			{
+				"name": "interest_rate",
+				"type": "FLOAT"
+			},
+			{
+				"name": "loan_term",
+				"type": "INT32"
+			},
+			{
+				"name": "row_num",
+				"type": "INT32"
+			},
+			{
+				"name": "hash",
+				"type": "INT64"
+			}
+		]
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}

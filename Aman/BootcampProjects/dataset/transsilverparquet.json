@@ -1,0 +1,50 @@
+{
+	"name": "transsilverparquet",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "AzureDataLakeStorage1",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "Parquet",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"folderPath": "silver/transactions",
+				"fileSystem": "accountdata"
+			},
+			"compressionCodec": "snappy"
+		},
+		"schema": [
+			{
+				"name": "transaction_id",
+				"type": "INT32"
+			},
+			{
+				"name": "account_id",
+				"type": "INT32"
+			},
+			{
+				"name": "transaction_date",
+				"type": "DATE"
+			},
+			{
+				"name": "transaction_amount",
+				"type": "FLOAT"
+			},
+			{
+				"name": "transaction_type",
+				"type": "UTF8"
+			},
+			{
+				"name": "row_num",
+				"type": "INT32"
+			},
+			{
+				"name": "hash",
+				"type": "INT64"
+			}
+		]
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}

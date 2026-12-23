@@ -1,0 +1,172 @@
+{
+	"name": "trans_gold_df",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "transsilverparquet",
+						"type": "DatasetReference"
+					},
+					"name": "transsource"
+				},
+				{
+					"linkedService": {
+						"referenceName": "AzureSqlDatabase1",
+						"type": "LinkedServiceReference"
+					},
+					"name": "transTarget"
+				}
+			],
+			"sinks": [
+				{
+					"linkedService": {
+						"referenceName": "AzureSqlDatabase1",
+						"type": "LinkedServiceReference"
+					},
+					"name": "transinsert",
+					"rejectedDataLinkedService": {
+						"referenceName": "AzureDataLakeStorage1",
+						"type": "LinkedServiceReference"
+					}
+				},
+				{
+					"linkedService": {
+						"referenceName": "AzureSqlDatabase1",
+						"type": "LinkedServiceReference"
+					},
+					"name": "transupdate",
+					"rejectedDataLinkedService": {
+						"referenceName": "AzureDataLakeStorage1",
+						"type": "LinkedServiceReference"
+					}
+				}
+			],
+			"transformations": [
+				{
+					"name": "transselect"
+				},
+				{
+					"name": "transjoin"
+				},
+				{
+					"name": "transsplit"
+				},
+				{
+					"name": "transuinsertaudit"
+				},
+				{
+					"name": "transupdateaudit"
+				},
+				{
+					"name": "transalterRow"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          transaction_id as integer,",
+				"          account_id as integer,",
+				"          transaction_date as date,",
+				"          transaction_amount as float,",
+				"          transaction_type as string,",
+				"          row_num as integer,",
+				"          hash as long",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> transsource",
+				"source(output(",
+				"          transaction_id as integer,",
+				"          account_id as integer,",
+				"          transaction_date as date,",
+				"          transaction_amount as double,",
+				"          transaction_type as string,",
+				"          hash as long,",
+				"          created_at as timestamp,",
+				"          created_by as string,",
+				"          updated_at as timestamp,",
+				"          updated_by as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'table',",
+				"     store: 'sqlserver',",
+				"     schemaName: 'dbo',",
+				"     tableName: 'Transactions',",
+				"     isolationLevel: 'READ_UNCOMMITTED') ~> transTarget",
+				"transsource select(mapColumn(",
+				"          src_transaction_id = transaction_id,",
+				"          src_account_id = account_id,",
+				"          src_transaction_date = transaction_date,",
+				"          src_transaction_amount = transaction_amount,",
+				"          src_transaction_type = transaction_type,",
+				"          src_hash = hash",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> transselect",
+				"transselect, transTarget join(src_transaction_id == transaction_id,",
+				"     joinType:'left',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> transjoin",
+				"transjoin split(isNull(transaction_id),",
+				"     !isNull(transaction_id) && src_hash != hash,",
+				"     disjoint: false) ~> transsplit@(insert, update)",
+				"transsplit@insert derive(created_by = 'ADF pipeline',",
+				"          created_at = currentTimestamp()) ~> transuinsertaudit",
+				"transsplit@update derive(updated_at = currentTimestamp(),",
+				"          updated_by = 'ADF Pipeline') ~> transupdateaudit",
+				"transupdateaudit alterRow(updateIf(1==1)) ~> transalterRow",
+				"transuinsertaudit sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'table',",
+				"     store: 'sqlserver',",
+				"     schemaName: 'dbo',",
+				"     tableName: 'Transactions',",
+				"     insertable: true,",
+				"     updateable: false,",
+				"     deletable: false,",
+				"     upsertable: false,",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          transaction_id = src_transaction_id,",
+				"          account_id = src_account_id,",
+				"          transaction_date = src_transaction_date,",
+				"          transaction_amount = src_transaction_amount,",
+				"          transaction_type = src_transaction_type,",
+				"          hash = src_hash,",
+				"          created_at,",
+				"          created_by",
+				"     )) ~> transinsert",
+				"transalterRow sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'table',",
+				"     store: 'sqlserver',",
+				"     schemaName: 'dbo',",
+				"     tableName: 'Transactions',",
+				"     insertable: false,",
+				"     updateable: true,",
+				"     deletable: false,",
+				"     upsertable: false,",
+				"     keys:['transaction_id'],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          transaction_id = src_transaction_id,",
+				"          account_id = src_account_id,",
+				"          transaction_date = src_transaction_date,",
+				"          transaction_amount = src_transaction_amount,",
+				"          transaction_type = src_transaction_type,",
+				"          hash = src_hash,",
+				"          updated_at,",
+				"          updated_by",
+				"     )) ~> transupdate"
+			]
+		}
+	}
+}

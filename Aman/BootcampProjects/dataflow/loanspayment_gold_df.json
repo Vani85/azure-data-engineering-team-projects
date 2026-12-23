@@ -1,0 +1,167 @@
+{
+	"name": "loanspayment_gold_df",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "loanspaymentsilverparquet",
+						"type": "DatasetReference"
+					},
+					"name": "loanspaymentsource"
+				},
+				{
+					"linkedService": {
+						"referenceName": "AzureSqlDatabase1",
+						"type": "LinkedServiceReference"
+					},
+					"name": "loanspaymentTarget"
+				}
+			],
+			"sinks": [
+				{
+					"linkedService": {
+						"referenceName": "AzureSqlDatabase1",
+						"type": "LinkedServiceReference"
+					},
+					"name": "loanspaymentinsert",
+					"rejectedDataLinkedService": {
+						"referenceName": "AzureDataLakeStorage1",
+						"type": "LinkedServiceReference"
+					}
+				},
+				{
+					"linkedService": {
+						"referenceName": "AzureSqlDatabase1",
+						"type": "LinkedServiceReference"
+					},
+					"name": "loanspaymentupdate",
+					"rejectedDataLinkedService": {
+						"referenceName": "AzureDataLakeStorage1",
+						"type": "LinkedServiceReference"
+					}
+				}
+			],
+			"transformations": [
+				{
+					"name": "loanspaymentselect"
+				},
+				{
+					"name": "loanspaymentjoin"
+				},
+				{
+					"name": "loanspaymentsplit"
+				},
+				{
+					"name": "loanspaymentuinsertaudit"
+				},
+				{
+					"name": "loanspaymentupdateaudit"
+				},
+				{
+					"name": "loanspaymentalterRow"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          payment_id as integer,",
+				"          loan_id as integer,",
+				"          payment_date as date,",
+				"          payment_amount as float,",
+				"          row_num as integer,",
+				"          hash as long",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> loanspaymentsource",
+				"source(output(",
+				"          payment_id as integer,",
+				"          loan_id as integer,",
+				"          payment_date as date,",
+				"          payment_amount as double,",
+				"          hash as long,",
+				"          created_at as timestamp,",
+				"          created_by as string,",
+				"          updated_at as timestamp,",
+				"          updated_by as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'table',",
+				"     store: 'sqlserver',",
+				"     schemaName: 'dbo',",
+				"     tableName: 'LoanPayments',",
+				"     isolationLevel: 'READ_UNCOMMITTED') ~> loanspaymentTarget",
+				"loanspaymentsource select(mapColumn(",
+				"          src_payment_id = payment_id,",
+				"          src_loan_id = loan_id,",
+				"          src_payment_date = payment_date,",
+				"          src_payment_amount = payment_amount,",
+				"          src_hash = hash",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> loanspaymentselect",
+				"loanspaymentselect, loanspaymentTarget join(src_payment_id == payment_id,",
+				"     joinType:'left',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> loanspaymentjoin",
+				"loanspaymentjoin split(isNull(payment_id),",
+				"     !isNull(payment_id) && src_hash != hash,",
+				"     disjoint: false) ~> loanspaymentsplit@(insert, update)",
+				"loanspaymentsplit@insert derive(created_by = 'ADF pipeline',",
+				"          created_at = currentTimestamp()) ~> loanspaymentuinsertaudit",
+				"loanspaymentsplit@update derive(updated_at = currentTimestamp(),",
+				"          updated_by = 'ADF Pipeline') ~> loanspaymentupdateaudit",
+				"loanspaymentupdateaudit alterRow(updateIf(1==1)) ~> loanspaymentalterRow",
+				"loanspaymentuinsertaudit sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'table',",
+				"     store: 'sqlserver',",
+				"     schemaName: 'dbo',",
+				"     tableName: 'LoanPayments',",
+				"     insertable: true,",
+				"     updateable: false,",
+				"     deletable: false,",
+				"     upsertable: false,",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          payment_id = src_payment_id,",
+				"          loan_id = src_loan_id,",
+				"          payment_date = src_payment_date,",
+				"          payment_amount = src_payment_amount,",
+				"          hash = src_hash,",
+				"          created_at,",
+				"          created_by",
+				"     )) ~> loanspaymentinsert",
+				"loanspaymentalterRow sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'table',",
+				"     store: 'sqlserver',",
+				"     schemaName: 'dbo',",
+				"     tableName: 'LoanPayments',",
+				"     insertable: false,",
+				"     updateable: true,",
+				"     deletable: false,",
+				"     upsertable: false,",
+				"     keys:['payment_id'],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          payment_id = src_payment_id,",
+				"          loan_id = src_loan_id,",
+				"          payment_date = src_payment_date,",
+				"          payment_amount = src_payment_amount,",
+				"          hash = src_hash,",
+				"          updated_at,",
+				"          updated_by",
+				"     )) ~> loanspaymentupdate"
+			]
+		}
+	}
+}

@@ -1,0 +1,46 @@
+{
+	"name": "loanspaymentsilverparquet",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "AzureDataLakeStorage1",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "Parquet",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"folderPath": "silver/loanspayment",
+				"fileSystem": "accountdata"
+			},
+			"compressionCodec": "snappy"
+		},
+		"schema": [
+			{
+				"name": "payment_id",
+				"type": "INT32"
+			},
+			{
+				"name": "loan_id",
+				"type": "INT32"
+			},
+			{
+				"name": "payment_date",
+				"type": "DATE"
+			},
+			{
+				"name": "payment_amount",
+				"type": "FLOAT"
+			},
+			{
+				"name": "row_num",
+				"type": "INT32"
+			},
+			{
+				"name": "hash",
+				"type": "INT64"
+			}
+		]
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}

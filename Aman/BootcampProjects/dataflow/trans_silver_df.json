@@ -1,0 +1,112 @@
+{
+	"name": "trans_silver_df",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "tranparquet",
+						"type": "DatasetReference"
+					},
+					"name": "transrc"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "transsilver",
+						"type": "DatasetReference"
+					},
+					"name": "transsilver"
+				},
+				{
+					"dataset": {
+						"referenceName": "transreject",
+						"type": "DatasetReference"
+					},
+					"name": "transreject"
+				}
+			],
+			"transformations": [
+				{
+					"name": "transactionsplit"
+				},
+				{
+					"name": "transactionwindow"
+				},
+				{
+					"name": "transactiondedup"
+				},
+				{
+					"name": "transactioninvalidreason"
+				},
+				{
+					"name": "transactionremoverownum"
+				},
+				{
+					"name": "transactionduplicatereason"
+				},
+				{
+					"name": "transactionhash"
+				},
+				{
+					"name": "transrejection"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          transaction_id as integer,",
+				"          account_id as integer,",
+				"          transaction_date as date,",
+				"          transaction_amount as float,",
+				"          transaction_type as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> transrc",
+				"transrc split(!isNull(transaction_id) && !isNull(account_id) && !isNull(transaction_date) && !isNull(transaction_amount) && transaction_amount > 0 && !isNull(transaction_type) && trim(transaction_type) != '',",
+				"     disjoint: false) ~> transactionsplit@(validtransactions, invalidtransactions)",
+				"transactionsplit@validtransactions window(over(transaction_id),",
+				"     asc(account_id, true),",
+				"     asc(transaction_date, true),",
+				"     asc(transaction_amount, true),",
+				"     asc(transaction_type, true),",
+				"     row_num = rowNumber()) ~> transactionwindow",
+				"transactionwindow split(row_num == 1,",
+				"     row_num > 1,",
+				"     disjoint: false) ~> transactiondedup@(uniquetransactions, duplicatetransactions)",
+				"transactionsplit@invalidtransactions derive(rejection_reason = 'Missing required transaction fields or invalid transaction amount') ~> transactioninvalidreason",
+				"transactiondedup@duplicatetransactions select(mapColumn(",
+				"          transaction_id,",
+				"          account_id,",
+				"          transaction_date,",
+				"          transaction_amount,",
+				"          transaction_type",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> transactionremoverownum",
+				"transactionremoverownum derive(rejection_reason = 'Duplicate Transaction ID') ~> transactionduplicatereason",
+				"transactiondedup@uniquetransactions derive(hash = crc32(transaction_id, account_id, transaction_date, transaction_amount, transaction_type)) ~> transactionhash",
+				"transactionduplicatereason, transactioninvalidreason union(byName: true)~> transrejection",
+				"transactionhash sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> transsilver",
+				"transrejection sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> transreject"
+			]
+		}
+	}
+}

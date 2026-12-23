@@ -1,0 +1,123 @@
+{
+	"name": "cust_silver_df",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "cust_parquet",
+						"type": "DatasetReference"
+					},
+					"name": "custsrc"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "custsilver",
+						"type": "DatasetReference"
+					},
+					"name": "custsilver"
+				},
+				{
+					"dataset": {
+						"referenceName": "custreject",
+						"type": "DatasetReference"
+					},
+					"name": "custreject"
+				}
+			],
+			"transformations": [
+				{
+					"name": "split1"
+				},
+				{
+					"name": "customerwindow"
+				},
+				{
+					"name": "split2"
+				},
+				{
+					"name": "customerrejection"
+				},
+				{
+					"name": "invalidreason"
+				},
+				{
+					"name": "duplicatereason"
+				},
+				{
+					"name": "removerownum"
+				},
+				{
+					"name": "custhash"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          customer_id as integer,",
+				"          first_name as string,",
+				"          last_name as string,",
+				"          address as string,",
+				"          city as string,",
+				"          state as string,",
+				"          zip as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> custsrc",
+				"custsrc split(!isNull(customer_id) && !isNull(first_name) && trim(first_name) != '',",
+				"     disjoint: false) ~> split1@(validcust, invalidcust)",
+				"split1@validcust window(over(customer_id),",
+				"     asc(first_name, true),",
+				"     row_num = rowNumber()) ~> customerwindow",
+				"customerwindow split(row_num==1,",
+				"     row_num>1,",
+				"     disjoint: false) ~> split2@(uniquecust, duplicatedcust)",
+				"duplicatereason, invalidreason union(byName: true)~> customerrejection",
+				"split1@invalidcust derive(rejection_reason = 'Missing customer Id or first name') ~> invalidreason",
+				"removerownum derive(rejection_reason = 'Duplicate Customer id') ~> duplicatereason",
+				"split2@duplicatedcust select(mapColumn(",
+				"          customer_id,",
+				"          first_name,",
+				"          last_name,",
+				"          address,",
+				"          city,",
+				"          state,",
+				"          zip",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> removerownum",
+				"split2@uniquecust derive(hash = crc32(customer_id,first_name,last_name,address,city,state,zip)) ~> custhash",
+				"custhash sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     mapColumn(",
+				"          customer_id,",
+				"          first_name,",
+				"          last_name,",
+				"          address,",
+				"          city,",
+				"          state,",
+				"          zip,",
+				"          hash",
+				"     )) ~> custsilver",
+				"customerrejection sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> custreject"
+			]
+		}
+	}
+}
