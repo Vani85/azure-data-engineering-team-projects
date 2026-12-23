@@ -1,0 +1,171 @@
+{
+    "name": "transactions_scd_df",
+    "properties": {
+        "type": "MappingDataFlow",
+        "typeProperties": {
+            "sources": [
+                {
+                    "dataset": {
+                        "referenceName": "ds_transactions_parquet",
+                        "type": "DatasetReference"
+                    },
+                    "name": "source1"
+                },
+                {
+                    "dataset": {
+                        "referenceName": "AzureSqlTable_transactions",
+                        "type": "DatasetReference"
+                    },
+                    "name": "source2"
+                }
+            ],
+            "sinks": [
+                {
+                    "dataset": {
+                        "referenceName": "AzureSqlTable_transactions",
+                        "type": "DatasetReference"
+                    },
+                    "name": "sink1"
+                },
+                {
+                    "dataset": {
+                        "referenceName": "AzureSqlTable_transactions",
+                        "type": "DatasetReference"
+                    },
+                    "name": "sink2"
+                }
+            ],
+            "transformations": [
+                {
+                    "name": "rename"
+                },
+                {
+                    "name": "hashing"
+                },
+                {
+                    "name": "join1"
+                },
+                {
+                    "name": "conditionalsplit"
+                },
+                {
+                    "name": "alterRow1"
+                },
+                {
+                    "name": "todecimal"
+                },
+                {
+                    "name": "derivedColumn1"
+                },
+                {
+                    "name": "derivedColumn2"
+                }
+            ],
+            "scriptLines": [
+                "source(output(",
+                "          transaction_id as integer,",
+                "          account_id as integer,",
+                "          transaction_date as date,",
+                "          transaction_amount as double,",
+                "          transaction_type as string",
+                "     ),",
+                "     allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     ignoreNoFilesFound: false,",
+                "     format: 'parquet') ~> source1",
+                "source(output(",
+                "          transaction_id as integer,",
+                "          transactions_hash as long",
+                "     ),",
+                "     allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     isolationLevel: 'READ_UNCOMMITTED',",
+                "     query: 'SELECT transaction_id, transactions_hash FROM dbo.transactions_gold',",
+                "     format: 'query') ~> source2",
+                "source1 select(mapColumn(",
+                "          src_transaction_id = transaction_id,",
+                "          src_account_id = account_id,",
+                "          src_transaction_date = transaction_date,",
+                "          src_transaction_amount = transaction_amount,",
+                "          src_transaction_type = transaction_type",
+                "     ),",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true) ~> rename",
+                "todecimal derive(src_hash = crc32(src_transaction_id, src_account_id, src_transaction_date, src_transaction_amount, src_transaction_type)) ~> hashing",
+                "hashing, source2 join(src_transaction_id == transaction_id,",
+                "     joinType:'left',",
+                "     matchType:'exact',",
+                "     ignoreSpaces: false,",
+                "     broadcast: 'auto')~> join1",
+                "join1 split(isNull(transaction_id),",
+                "     transaction_id==src_transaction_id && src_hash!=transactions_hash,",
+                "     disjoint: false) ~> conditionalsplit@(insert, update)",
+                "derivedColumn2 alterRow(updateIf(1==1)) ~> alterRow1",
+                "rename derive(src_transaction_amount = toDecimal(round(src_transaction_amount, 2), 18, 2)) ~> todecimal",
+                "conditionalsplit@insert derive(created_at = currentTimestamp(),",
+                "          updated_at = currentTimestamp()) ~> derivedColumn1",
+                "conditionalsplit@update derive(updated_at = currentTimestamp()) ~> derivedColumn2",
+                "derivedColumn1 sink(allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     input(",
+                "          transaction_id as integer,",
+                "          account_id as integer,",
+                "          transaction_date as date,",
+                "          transaction_amount as decimal(18,2),",
+                "          transaction_type as string,",
+                "          transactions_hash as long,",
+                "          created_at as timestamp,",
+                "          updated_at as timestamp",
+                "     ),",
+                "     deletable:false,",
+                "     insertable:true,",
+                "     updateable:false,",
+                "     upsertable:false,",
+                "     format: 'table',",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true,",
+                "     errorHandlingOption: 'stopOnFirstError',",
+                "     mapColumn(",
+                "          transaction_id = src_transaction_id,",
+                "          account_id = src_account_id,",
+                "          transaction_date = src_transaction_date,",
+                "          transaction_amount = src_transaction_amount,",
+                "          transaction_type = src_transaction_type,",
+                "          transactions_hash = src_hash,",
+                "          created_at,",
+                "          updated_at",
+                "     )) ~> sink1",
+                "alterRow1 sink(allowSchemaDrift: true,",
+                "     validateSchema: false,",
+                "     input(",
+                "          transaction_id as integer,",
+                "          account_id as integer,",
+                "          transaction_date as date,",
+                "          transaction_amount as decimal(18,2),",
+                "          transaction_type as string,",
+                "          transactions_hash as long,",
+                "          created_at as timestamp,",
+                "          updated_at as timestamp",
+                "     ),",
+                "     deletable:false,",
+                "     insertable:false,",
+                "     updateable:true,",
+                "     upsertable:false,",
+                "     keys:['transaction_id'],",
+                "     format: 'table',",
+                "     skipDuplicateMapInputs: true,",
+                "     skipDuplicateMapOutputs: true,",
+                "     errorHandlingOption: 'stopOnFirstError',",
+                "     mapColumn(",
+                "          transaction_id = src_transaction_id,",
+                "          account_id = src_account_id,",
+                "          transaction_date = src_transaction_date,",
+                "          transaction_amount = src_transaction_amount,",
+                "          transaction_type = src_transaction_type,",
+                "          transactions_hash = src_hash,",
+                "          updated_at",
+                "     )) ~> sink2"
+            ]
+        }
+    }
+}
