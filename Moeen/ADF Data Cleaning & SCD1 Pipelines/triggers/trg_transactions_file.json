@@ -1,0 +1,25 @@
+{
+    "name": "trg_transactions_file",
+    "properties": {
+        "annotations": [],
+        "runtimeState": "Started",
+        "pipelines": [
+            {
+                "pipelineReference": {
+                    "referenceName": "bronze_to_gold_transactions",
+                    "type": "PipelineReference"
+                }
+            }
+        ],
+        "type": "BlobEventsTrigger",
+        "typeProperties": {
+            "blobPathBeginsWith": "/proj1/blobs/bronze/transactions.csv",
+            "blobPathEndsWith": ".csv",
+            "ignoreEmptyBlobs": true,
+            "scope": "/subscriptions/<subscription-id>/resourceGroups/testresource1/providers/Microsoft.Storage/storageAccounts/myadlsgentwostorage",
+            "events": [
+                "Microsoft.Storage.BlobCreated"
+            ]
+        }
+    }
+}
