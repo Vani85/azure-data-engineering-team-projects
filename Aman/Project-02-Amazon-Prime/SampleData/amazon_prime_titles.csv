@@ -1,0 +1,6 @@
+show_id,type,title,director,cast,country,date_added,release_year,rating,duration,listed_in,description
+s1,Movie,Harbor Lights,A. Shah,R. Mehta,Canada,"August 4, 2021",2021,13+,102 min,Drama,Fictional sample movie used for the training load.
+s2,TV Show,Night Shift,L. Chen,M. Roy,Canada,"July 2, 2020",2020,16+,2 Seasons,Drama,Fictional sample series used for the training load.
+s3,Movie,River Road,A. Shah,R. Mehta,India,"June 1, 2019",2019,13+,90 min,Drama,Second fictional movie so movie counts are greater than one.
+s4,Movie,,A. Shah,R. Mehta,Canada,"May 8, 2018",2018,13+,88 min,Drama,Missing title. Silver should send this row to quarantine.
+s1,Movie,Harbor Lights,A. Shah,R. Mehta,Canada,"August 4, 2021",2021,13+,102 min,Drama,Duplicate show_id. Silver should keep one row.
