@@ -1,0 +1,17 @@
+{
+	"name": "trip_script",
+	"properties": {
+		"content": {
+			"query": "CREATE EXTERNAL DATA SOURCE taxi_datalake\nWITH \n    (\n        LOCATION = 'https://yourstorageaccount.dfs.core.windows.net/triprecord'\n    )\nGO \n\nCREATE OR ALTER VIEW dbo.vw_YellowTaxi\nAS\nSELECT *\nFROM OPENROWSET(\n    BULK 'delta_table/',\n    DATA_SOURCE = 'taxi_datalake',\n    FORMAT = 'DELTA'\n) AS rows;\nGO\n\nSELECT TOP 10 * FROM dbo.vw_YellowTaxi;\n\nSELECT pickup_year, pickup_month, COUNT(*) AS trips\nFROM dbo.vw_YellowTaxi\nGROUP BY pickup_year, pickup_month\nORDER BY pickup_year, pickup_month;\n",
+			"metadata": {
+				"language": "sql"
+			},
+			"currentConnection": {
+				"databaseName": "trip",
+				"poolName": "Built-in"
+			},
+			"resultLimit": 5000
+		},
+		"type": "SqlQuery"
+	}
+}
