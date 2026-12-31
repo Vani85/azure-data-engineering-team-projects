@@ -1,0 +1,11 @@
+{
+	"name": "trip_report",
+	"properties": {
+		"annotations": [],
+		"type": "PowerBIWorkspace",
+		"typeProperties": {
+			"workspaceID": "/subscriptions/93d69e41-2760-4aef-9eb6-2d5f01e241c9/resourceGroups/storage_rg/providers/Microsoft.Synapse/workspaces/amanwspsynapse",
+			"tenantID": "391ab182-943a-4226-9aca-1cd10e54e1db"
+		}
+	}
+}
