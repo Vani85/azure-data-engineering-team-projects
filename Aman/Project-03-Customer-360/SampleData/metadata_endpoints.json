@@ -1,0 +1,38 @@
+[
+  {
+    "source_name": "customers",
+    "relative_url": "users",
+    "lake_folder": "users",
+    "sql_schema": "dbo",
+    "sql_table": "Customers",
+    "business_key": "id",
+    "expected_rows": 10
+  },
+  {
+    "source_name": "online_posts",
+    "relative_url": "posts",
+    "lake_folder": "posts",
+    "sql_schema": "dbo",
+    "sql_table": "Posts",
+    "business_key": "id",
+    "expected_rows": 100
+  },
+  {
+    "source_name": "customer_service_comments",
+    "relative_url": "comments",
+    "lake_folder": "comments",
+    "sql_schema": "dbo",
+    "sql_table": "Comments",
+    "business_key": "id",
+    "expected_rows": 500
+  },
+  {
+    "source_name": "loyalty_todos",
+    "relative_url": "todos",
+    "lake_folder": "todos",
+    "sql_schema": "dbo",
+    "sql_table": "Todos",
+    "business_key": "id",
+    "expected_rows": 200
+  }
+]
