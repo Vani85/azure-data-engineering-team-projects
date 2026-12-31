@@ -1,0 +1,36 @@
+{
+	"$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"workspaceName": {
+			"value": "amanwspsynapse"
+		},
+		"AzureSqlDatabase1_password": {
+			"value": ""
+		},
+		"RestService1_password": {
+			"value": ""
+		},
+		"amanwspsynapse-WorkspaceDefaultSqlServer_connectionString": {
+			"value": "Integrated Security=False;Encrypt=True;Connection Timeout=30;Data Source=tcp:amanwspsynapse.sql.azuresynapse.net,1433;Initial Catalog=@{linkedService().DBName}"
+		},
+		"AzureSqlDatabase1_properties_typeProperties_server": {
+			"value": "yadavserver.database.windows.net"
+		},
+		"AzureSqlDatabase1_properties_typeProperties_database": {
+			"value": "cust_restapi"
+		},
+		"AzureSqlDatabase1_properties_typeProperties_userName": {
+			"value": "yadavserver"
+		},
+		"RestService1_properties_typeProperties_url": {
+			"value": "https://jsonplaceholder.typicode.com/"
+		},
+		"RestService1_properties_typeProperties_userName": {
+			"value": "rayserver"
+		},
+		"amanwspsynapse-WorkspaceDefaultStorage_properties_typeProperties_url": {
+			"value": "https://amandemoinput.dfs.core.windows.net"
+		}
+	}
+}
