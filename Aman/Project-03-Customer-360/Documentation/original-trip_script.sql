@@ -19,3 +19,8 @@ FROM OPENROWSET(
 GO
 
 SELECT TOP 10 * FROM dbo.vw_YellowTaxi;
+
+SELECT pickup_year, pickup_month, COUNT(*) AS trips
+FROM dbo.vw_YellowTaxi
+GROUP BY pickup_year, pickup_month
+ORDER BY pickup_year, pickup_month;
