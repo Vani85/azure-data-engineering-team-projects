@@ -1,6 +1,6 @@
 -- Run in the Synapse serverless SQL pool database, for example trip.
 -- Replace yourstorageaccount with the training storage account.
--- Notebooks/03_trip_record.ipynb writes partitioned Delta files to triprecord/delta_table.
+-- The delta notebook writes partitioned Delta files to triprecord/delta_table.
 
 CREATE EXTERNAL DATA SOURCE taxi_datalake
 WITH (
@@ -21,7 +21,7 @@ GO
 SELECT TOP 10 *
 FROM dbo.vw_YellowTaxi;
 
-SELECT pickup_year, pickup_month, COUNT(*) AS trips, AVG(total_amount) AS avg_total
+SELECT trip_year, trip_month, COUNT(*) AS trips, AVG(total_amount) AS avg_total
 FROM dbo.vw_YellowTaxi
-GROUP BY pickup_year, pickup_month
-ORDER BY pickup_year, pickup_month;
+GROUP BY trip_year, trip_month
+ORDER BY trip_year, trip_month;

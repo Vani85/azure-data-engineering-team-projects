@@ -1,7 +1,6 @@
 -- Customer 360 checks after customer360_pl.
 -- JSONPlaceholder full load counts: Customers 10, Posts 100, Comments 500, Todos 200.
 
-SELECT 'ApiUsers' AS table_name, COUNT(*) AS row_count FROM dbo.ApiUsers;   -- expect 10 after cust_api_pl
 SELECT 'Customers' AS table_name, COUNT(*) AS row_count FROM dbo.Customers; -- expect 10
 SELECT 'Posts' AS table_name, COUNT(*) AS row_count FROM dbo.Posts;         -- expect 100
 SELECT 'Comments' AS table_name, COUNT(*) AS row_count FROM dbo.Comments;   -- expect 500

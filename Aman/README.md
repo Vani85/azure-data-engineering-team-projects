@@ -13,3 +13,4 @@ This folder contains my Azure Data Engineering projects.
 
 - Sample files in Project-01-ADF-Banking/SampleData, Project-02-Amazon-Prime/SampleData, and Project-03-Customer-360/SampleData are training samples.
 - Connection settings in the ADF and Synapse exports under the project folders are placeholders. Configure secrets in the training environment.
+- The Synapse files at the Aman folder root are the earlier workspace export for Project 3.

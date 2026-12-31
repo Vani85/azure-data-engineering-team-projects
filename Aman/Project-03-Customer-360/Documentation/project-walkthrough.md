@@ -36,16 +36,11 @@ JSONPlaceholder
     -> Azure SQL
 
 TLC yellow parquet
-    -> ADLS triprecord container
-    -> 03_trip_record
-    -> ADLS delta_table partitioned by pickup_year and pickup_month
+    -> ADLS triprecord/raw/yellow
+    -> delta notebook
+    -> ADLS delta_table partitioned by year and month
     -> serverless SQL view
     -> Power BI
-
-Published copy pipeline `cust_api_pl`:
-    JSONPlaceholder /users
-    -> restapidata/users parquet
-    -> dbo.ApiUsers
 ```
 
 ## How the pieces fit together
@@ -55,8 +50,7 @@ Published copy pipeline `cust_api_pl`:
 - The flatten notebook writes parquet because `/users` contains nested address and company objects.
 - `lake_to_sql_pl` upserts each curated folder into the SQL table named in metadata, using key `id`.
 - `customer360_pl` runs those three steps in order.
-- `cust_api_pl` is the published copy pipeline. `cprawdata` lands `/users` parquet. `cpdbdata` runs after that copy and upserts `dbo.ApiUsers` on `id`.
-- The trip notebook reads the `triprecord` container, adds `pickup_year` and `pickup_month`, and writes Delta partitioned by those columns.
+- The taxi notebook reads uploaded parquet, keeps January through April, and writes Delta partitioned by `trip_year` and `trip_month`.
 - Serverless SQL reads the Delta folder through `OPENROWSET`.
 - Power BI reads `dbo.vw_YellowTaxi`.
 
@@ -64,7 +58,7 @@ Published copy pipeline `cust_api_pl`:
 
 ### 1. Prepare storage and SQL
 
-Create containers `restapidata` and `triprecord`. Upload the metadata file to `restapidata/config/`. Run `SQL/create_tables.sql`. Upload the yellow taxi parquet files into the `triprecord` container.
+Create containers `restapidata` and `triprecord`. Upload the metadata file to `restapidata/config/`. Run `SQL/create_tables.sql`. Upload the four monthly yellow taxi parquet files to `triprecord/raw/yellow/`.
 
 TLC download page:
 
@@ -81,19 +75,15 @@ The monthly files are named like `yellow_tripdata_2024-01.parquet`. Use one year
 
 Expected SQL counts after a full load: 10, 100, 500, 200.
 
-### 3. Run `cust_api_pl`
+### 3. Run the taxi notebook
 
-The integration runtime is `AutoResolveIntegrationRuntime`. The first copy activity reads `restresource` with relative URL `users` and writes parquet through `restapiparquet`. The second copy activity reads that `users` folder through `dbparquet` and upserts `dbo.ApiUsers`.
+Set `storage_account`, `container`, and `trip_year`. The notebook writes `triprecord/delta_table`.
 
-### 4. Run the trip notebook
-
-Set the `storage_account` widget in `Notebooks/03_trip_record.ipynb`. The notebook lists the container, reads parquet, adds `pickup_year` and `pickup_month`, and writes `triprecord/delta_table`.
-
-### 5. Create the serverless view
+### 4. Create the serverless view
 
 Run `SQL/serverless_taxi_view.sql` after replacing `yourstorageaccount`. Then run `SQL/check_taxi_view.sql`.
 
-### 6. Build the Power BI report
+### 5. Build the Power BI report
 
 Follow PowerBI/README.md. Use month, fare, payment type, and trip count visuals.
 

@@ -28,10 +28,10 @@ Customer 360 mapping used in this project:
 2. Create containers `restapidata` and `triprecord`.
 3. Upload SampleData/metadata_endpoints.json to `restapidata/config/metadata_endpoints.json`.
 4. Run SQL/create_tables.sql in the Azure SQL database.
-5. Download yellow taxi parquet files for January, February, March, and April from the TLC page. Upload them to the `triprecord` container. SampleData/yellow_taxi_sample.csv is a small column sample only.
+5. Download yellow taxi parquet files for January, February, March, and April from the TLC page. Upload them to `triprecord/raw/yellow/`. SampleData/yellow_taxi_sample.csv is a small column sample only.
 6. Open the linked services and replace the placeholder storage URL, SQL server, database, and user. Store secrets in the training environment. Do not commit passwords or keys.
 7. Import the files under Synapse/. Keep the exported names.
-8. Import Notebooks/01_flatten_api_json.ipynb as `01_flatten_api_json` and Notebooks/03_trip_record.ipynb as `03_trip_record`.
+8. Import Notebooks/01_flatten_api_json.ipynb as `01_flatten_api_json` and Notebooks/02_yellow_taxi_delta.ipynb as `02_yellow_taxi_delta`.
 9. Give the workspace identity permission to read and write the training storage account.
 
 ## How to run
@@ -44,17 +44,11 @@ Customer 360 mapping used in this project:
 
 The child pipelines can also be run by hand: `api_to_lake_pl`, then the flatten notebook, then `lake_to_sql_pl`.
 
-### Published copy pipeline
-1. Run pipeline `cust_api_pl`.
-2. `cprawdata` copies JSONPlaceholder `/users` into `restapidata/users`.
-3. `cpdbdata` waits for that copy, then upserts the parquet into `dbo.ApiUsers`.
-
 ### Yellow taxi
-1. Upload the yellow taxi parquet files into the `triprecord` container.
-2. Run notebook `03_trip_record` after setting the `storage_account` widget.
-3. Confirm Delta files exist under `triprecord/delta_table/` with `pickup_year` and `pickup_month` partitions.
-4. Run Synapse/sqlscript/trip_script.json, or SQL/serverless_taxi_view.sql, after replacing `yourstorageaccount`.
-5. Connect Power BI using PowerBI/README.md.
+1. Run notebook `02_yellow_taxi_delta` with the training storage account, container `triprecord`, and trip year.
+2. Confirm Delta files exist under `triprecord/delta_table/` with `trip_year` and `trip_month` partitions.
+3. Run SQL/serverless_taxi_view.sql in the serverless SQL pool after replacing `yourstorageaccount`.
+4. Connect Power BI using PowerBI/README.md.
 
 ## Expected result
 A full JSONPlaceholder load writes:
@@ -65,9 +59,7 @@ A full JSONPlaceholder load writes:
 
 A reload upserts on `id` and does not add a second row for the same key.
 
-`cust_api_pl` loads 10 rows into `dbo.ApiUsers` from `/users`.
-
-The trip notebook writes one Delta table partitioned by `pickup_year` and `pickup_month`. `dbo.vw_YellowTaxi` reads `triprecord/delta_table`.
+The taxi notebook writes one Delta table partitioned by `trip_year` and `trip_month`. `dbo.vw_YellowTaxi` returns January through April rows for the chosen year.
 
 ## Validation
 Run SQL/check_customer360.sql. Expect the four table counts above, zero duplicate `id` rows, and customer 1.
@@ -77,7 +69,7 @@ Run SQL/check_taxi_view.sql after the view is created. Expect four month groups 
 Actual result: Pending.
 
 ## File map
-The published Synapse copy pipeline, datasets, linked services, integration runtime, credential, and SQL script now live in this folder. `cust_api_pl` copies `/users` to ADLS and then upserts `dbo.ApiUsers`.
+The original Synapse export at the Aman folder root copied `/users` and loaded a `todos` parquet folder. This project folder replaces that with one metadata-driven framework. Documentation/original-cust_api_pl.json keeps the earlier pipeline.
 
 | Path | What it is |
 | --- | --- |
@@ -87,17 +79,13 @@ The published Synapse copy pipeline, datasets, linked services, integration runt
 | SampleData/comments_sample.json | First 5 `/comments` records |
 | SampleData/todos_sample.json | First 5 `/todos` records |
 | SampleData/yellow_taxi_sample.csv | Small yellow-taxi column sample |
-| Synapse/pipeline/cust_api_pl.json | Published copy activities: REST `/users` to ADLS, then parquet upsert to `dbo.ApiUsers` |
 | Synapse/pipeline/api_to_lake_pl.json | Lookup metadata and copy each REST endpoint to raw JSON |
 | Synapse/pipeline/lake_to_sql_pl.json | Lookup metadata and upsert each curated parquet folder to SQL |
 | Synapse/pipeline/customer360_pl.json | REST to lake, flatten notebook, then lake to SQL |
 | Synapse/dataset/ | Metadata, REST, raw JSON, curated parquet, and SQL datasets |
-| Synapse/linkedService/ | REST, ADLS, Azure SQL, and workspace storage placeholders |
-| Synapse/integrationRuntime/AutoResolveIntegrationRuntime.json | Integration runtime used by the copy activities |
-| Synapse/credential/WorkspaceSystemIdentity.json | Workspace managed identity credential |
-| Synapse/sqlscript/trip_script.json | Serverless SQL external data source and `dbo.vw_YellowTaxi` |
+| Synapse/linkedService/ | REST, ADLS, and Azure SQL placeholders |
 | Notebooks/01_flatten_api_json.ipynb | Flatten nested `/users` fields and write curated parquet |
-| Notebooks/03_trip_record.ipynb | Read yellow parquet and write Delta partitioned by pickup year and month |
+| Notebooks/02_yellow_taxi_delta.ipynb | Read yellow parquet and write partitioned Delta |
 | SQL/create_tables.sql | Create the four Azure SQL tables |
 | SQL/check_customer360.sql | Count, duplicate, and sample-key checks |
 | SQL/serverless_taxi_view.sql | External data source and `dbo.vw_YellowTaxi` |

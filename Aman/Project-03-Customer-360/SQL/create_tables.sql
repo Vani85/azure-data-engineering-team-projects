@@ -1,20 +1,10 @@
 -- Customer 360 target tables for the JSONPlaceholder load.
 -- Run in the training Azure SQL database before lake_to_sql_pl.
 
-DROP TABLE IF EXISTS dbo.ApiUsers;
 DROP TABLE IF EXISTS dbo.Todos;
 DROP TABLE IF EXISTS dbo.Comments;
 DROP TABLE IF EXISTS dbo.Posts;
 DROP TABLE IF EXISTS dbo.Customers;
-
-CREATE TABLE dbo.ApiUsers (
-    id INT NOT NULL PRIMARY KEY,
-    name VARCHAR(100) NULL,
-    username VARCHAR(100) NULL,
-    email VARCHAR(150) NULL,
-    phone VARCHAR(100) NULL,
-    website VARCHAR(100) NULL
-);
 
 CREATE TABLE dbo.Customers (
     id INT NOT NULL PRIMARY KEY,
